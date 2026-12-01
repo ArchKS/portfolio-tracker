@@ -1040,8 +1040,8 @@ function tvTooltip(fmtVal) {
       triggerOn: isMobileView ? 'none' : 'mousemove|click',
       type: isMobileView ? 'line' : 'cross',
       snap: true,
-      // ai coding: 移动端隐藏横向光标数值避免贴边裁切 2026/11/06: 15:44
-      label: { show: !isMobileView, backgroundColor: INK, color: '#fff', fontSize: 10, fontFamily: FONT, padding: [3, 5], borderRadius: 2 },
+      // ai coding: 光标轴标签使用系统等宽字体并加宽左右内边距，避免字体加载后裁切边缘文字 2026/12/01: 09:12
+      label: { show: !isMobileView, backgroundColor: INK, color: '#fff', fontSize: 10, fontFamily: 'monospace', padding: [3, 8], borderRadius: 2 },
       lineStyle: { color: INK3, width: 1, type: 'dashed' },
       crossStyle: { color: INK3, width: 1, type: 'dashed' }
     },
