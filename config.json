@@ -16,6 +16,10 @@
   },
   "theme": "warm_gray",
   "_theme_comment": "soft_shadow=纯白柔影；warm_gray=暖灰纸感；plain=原始无框白底。修改后运行 python3 generate_report.py",
+  "page_width": {
+    "desktop": 1280,
+    "mobile": 780
+  },
   "component_margin_ratio": {
     "inner": 7,
     "outer": 3

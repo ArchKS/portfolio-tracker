@@ -225,7 +225,8 @@ body{
   font-feature-settings:"tnum" 1;
   -webkit-font-smoothing:antialiased;
   padding:var(--pad);
-  max-width:780px;
+  /* ai coding: 从配置读取桌面网页最大宽度 2026/12/01: 09:07 */
+  max-width:__DESKTOP_PAGE_WIDTH__px;
   margin:0 auto;
   touch-action:manipulation;
 }
@@ -465,7 +466,8 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 }
 @media (max-width:600px){
   :root{--pad:10px;}
-  body{padding:3px;}
+  /* ai coding: 在移动端断点内应用单独配置的网页最大宽度 2026/12/01: 09:07 */
+  body{padding:3px;max-width:__MOBILE_PAGE_WIDTH__px;}
   /* ai coding: 移动端页眉保持无边框布局 2026/10/09: 15:56 */
   .masthead{padding-bottom:12px;margin-bottom:24px;}
   .masthead .kicker{font-size:10px;letter-spacing:.14em;}
@@ -1189,11 +1191,22 @@ window.addEventListener('resize', () => {
   });
 });
 
+// ai coding: 左右键切换当前选中折线图的相邻日期并保留其他控件的键盘操作 2026/12/01: 09:04
+let moveSelectedLinePoint = null;
+document.addEventListener('keydown', event => {
+  if (!moveSelectedLinePoint || event.defaultPrevented || event.target !== document.body ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  moveSelectedLinePoint(event.key === 'ArrowLeft' ? -1 : 1);
+});
+
 // ai coding: 重绘所选快照并移除不再展示的 meta 信息和开始日期参数 2026/10/09: 16:03
 function renderReport(snapshots, endDate){
   // ai coding: 重绘前清除旧顶部读数避免关闭金额后残留已解锁金额 2026/11/07: 14:13
   document.querySelectorAll('.chart-default-reading').forEach(reading => reading.remove());
-  // ai coding: 折线图改用 ECharts 后同步销毁其实例，避免日期筛选重绘时泄漏 2026/11/06: 14:48
+  // ai coding: 重绘前清除折线图键盘选中状态并销毁旧图表实例 2026/12/01: 09:04
+  moveSelectedLinePoint = null;
   document.querySelectorAll('#page .echarts-host').forEach(el => {
     const inst = echarts.getInstanceByDom(el);
     if (inst) inst.dispose();
@@ -1428,8 +1441,28 @@ function bindLatestReading(chart) {
     reading.innerHTML = formatter(params);
   };
   render();
-  chart.on('showTip', () => { reading.hidden = true; });
-  chart.on('hideTip', () => { render(); reading.hidden = false; });
+  // ai coding: 十字光标选中后按键逐点移动，跳过无读数日期并停在当前可见区间边界 2026/12/01: 09:04
+  const movePoint = step => {
+    const { legend, series } = chart.getOption();
+    const selected = legend?.[0]?.selected || {};
+    const [first, last] = chart.getModel().getComponent('xAxis').axis.scale.getExtent();
+    for (let index = readingIndex + step; index >= first && index <= last; index += step) {
+      const seriesIndex = series.findIndex(line => line.type === 'line' &&
+        selected[line.name] !== false && Number.isFinite(line.data[index]));
+      if (seriesIndex < 0) continue;
+      chart.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: index });
+      break;
+    }
+  };
+  chart.on('showTip', () => {
+    reading.hidden = true;
+    moveSelectedLinePoint = movePoint;
+  });
+  chart.on('hideTip', () => {
+    if (moveSelectedLinePoint === movePoint) moveSelectedLinePoint = null;
+    render();
+    reading.hidden = false;
+  });
   chart.on('legendselectchanged', render);
 }
 [masterChart, drawdownChart, positionChart].forEach(bindLatestReading);
@@ -2326,9 +2359,21 @@ def generate_report(snapshots, stats):
 
     stats_json = json.dumps(stats, ensure_ascii=False)
 
+    # ai coding: 分别校验桌面与移动端页面宽度并为无效配置保留默认值 2026/12/01: 09:07
+    page_widths = {"desktop": 780, "mobile": 600}
+    configured_widths = config.get("page_width")
+    if isinstance(configured_widths, dict):
+        for device in page_widths:
+            width = configured_widths.get(device)
+            if type(width) is int and width > 0:
+                page_widths[device] = width
+
     # ai coding: 按北京时间生成精确到分钟的更新时间 2026/11/26: 21:29
     generated_at = datetime.now(timezone(timedelta(hours=8)))
     html = (HTML_TEMPLATE
+            # ai coding: 生成 HTML 时将两端宽度写入 CSS 2026/12/01: 09:07
+            .replace("__DESKTOP_PAGE_WIDTH__", str(page_widths["desktop"]))
+            .replace("__MOBILE_PAGE_WIDTH__", str(page_widths["mobile"]))
             .replace("__DATA__", data_json)
             .replace("__STATS__", stats_json)
             .replace("__CONFIG__", config_json)
