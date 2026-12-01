@@ -1,31 +1,31 @@
 {
   "date": "2026-12-01",
-  "snapshot_time": "2026-12-01 11:29:21 +08:00",
+  "snapshot_time": "2026-12-01 16:17:39 +08:00",
   "source": "westock-mcp 实时行情",
   "file_id": "fGemVXqsvRGM",
   "doc_date": null,
   "exchange_rates": {
-    "US": 6.652,
-    "HK": 0.8491
+    "US": 6.6526,
+    "HK": 0.8486
   },
   "summary": {
-    "holdings_pos_cost_pct": 98.2155,
-    "holdings_pos_curr_pct": 98.22,
-    "holdings_roi": 0.5163,
-    "holdings_invested": 2256490.3,
-    "holdings_current": 2268139.63,
-    "holdings_pnl": 11649.33,
+    "holdings_pos_cost_pct": 99.9999,
+    "holdings_pos_curr_pct": 100.0,
+    "holdings_roi": 0.7185,
+    "holdings_invested": 2255366.8,
+    "holdings_current": 2271571.85,
+    "holdings_pnl": 16205.05,
     "holdings_dividends": 27754.0,
     "year_start": 2505000.0,
-    "salary_surplus": 98000.0,
-    "base": 2603000.0,
-    "total_pnl": -293860.37,
-    "total_roi": -11.29,
+    "salary_surplus": 57000.0,
+    "base": 2562000.0,
+    "total_pnl": -290428.15,
+    "total_roi": -11.34,
     "regions": {
       "整体": {
-        "invested": 2297490.0,
-        "current": 2309139.63,
-        "pnl": 11649.63
+        "invested": 2255370.0,
+        "current": 2271571.85,
+        "pnl": 16201.85
       },
       "国内": {
         "invested": 0,
@@ -33,9 +33,9 @@
         "pnl": 0.0
       },
       "境外": {
-        "invested": 2256490.3,
-        "current": 2309139.63,
-        "pnl": 52649.33
+        "invested": 2255366.8,
+        "current": 2271571.85,
+        "pnl": 16205.05
       }
     }
   },
@@ -50,13 +50,13 @@
       "cost_price": 82.346,
       "current_price": 78.0,
       "quantity": 18000,
-      "invested": 1258560.0,
-      "current": 1192136.4,
-      "pnl": -66423.6,
+      "invested": 1257820.0,
+      "current": 1191434.4,
+      "pnl": -66385.6,
       "roi": -5.2777,
       "dividends": null,
-      "pos_cost_pct": 54.7798,
-      "pos_curr_pct": 51.6269
+      "pos_cost_pct": 55.77,
+      "pos_curr_pct": 52.4498
     },
     {
       "market": "HK",
@@ -64,17 +64,17 @@
       "name": "亚盛医药",
       "code": "06855.HK",
       "cost_price_raw": "32.157",
-      "current_price_raw": "30.42",
+      "current_price_raw": "30.64",
       "cost_price": 32.157,
-      "current_price": 30.42,
+      "current_price": 30.64,
       "quantity": 24000,
-      "invested": 655308.0,
-      "current": 619910.93,
-      "pnl": -35397.07,
-      "roi": -5.4016,
+      "invested": 654922.0,
+      "current": 624026.5,
+      "pnl": -30895.5,
+      "roi": -4.7175,
       "dividends": null,
-      "pos_cost_pct": 28.5228,
-      "pos_curr_pct": 26.846
+      "pos_cost_pct": 29.0383,
+      "pos_curr_pct": 27.4711
     },
     {
       "market": "HK",
@@ -82,14 +82,14 @@
       "name": "海螺水泥",
       "code": "00914.HK",
       "cost_price_raw": "20.9",
-      "current_price_raw": "17.51",
+      "current_price_raw": "17.63",
       "cost_price": 20.9,
-      "current_price": 17.51,
+      "current_price": 17.63,
       "quantity": 0,
       "invested": 0,
       "current": 0,
       "pnl": 0,
-      "roi": -16.2201,
+      "roi": -15.6459,
       "dividends": 27754.0,
       "pos_cost_pct": 0.0,
       "pos_curr_pct": 0.0
@@ -104,13 +104,13 @@
       "cost_price": 13.638,
       "current_price": 20.41,
       "quantity": 2650,
-      "invested": 240408.0,
-      "current": 359783.4,
-      "pnl": 119375.4,
+      "invested": 240430.0,
+      "current": 359815.85,
+      "pnl": 119385.85,
       "roi": 49.6554,
       "dividends": null,
-      "pos_cost_pct": 10.4639,
-      "pos_curr_pct": 15.5808
+      "pos_cost_pct": 10.6603,
+      "pos_curr_pct": 15.84
     },
     {
       "market": "US",
@@ -122,13 +122,13 @@
       "cost_price": 1.8,
       "current_price": 1.9,
       "quantity": 5000,
-      "invested": 59868.0,
-      "current": 63194.0,
-      "pnl": 3326.0,
+      "invested": 59873.4,
+      "current": 63199.7,
+      "pnl": 3326.3,
       "roi": 5.5556,
       "dividends": null,
-      "pos_cost_pct": 2.6058,
-      "pos_curr_pct": 2.7367
+      "pos_cost_pct": 2.6547,
+      "pos_curr_pct": 2.7822
     },
     {
       "market": "HK",
@@ -140,13 +140,13 @@
       "cost_price": 0.4156,
       "current_price": 0.325,
       "quantity": 120000,
-      "invested": 42346.3,
-      "current": 33114.9,
-      "pnl": -9231.4,
+      "invested": 42321.4,
+      "current": 33095.4,
+      "pnl": -9226.0,
       "roi": -21.7998,
       "dividends": null,
-      "pos_cost_pct": 1.8432,
-      "pos_curr_pct": 1.4341
+      "pos_cost_pct": 1.8765,
+      "pos_curr_pct": 1.4569
     }
   ]
 }
