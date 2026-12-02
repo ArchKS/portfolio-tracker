@@ -53,6 +53,30 @@ content = json.loads(result['result']['content'][0]['text'])['content']
 
 ⚠️ 不要用 PowerShell 的 `Out-File` 保存中文内容（会双重 UTF-8 编码），直接用 Python 处理。
 
+**方案A''（get_content 命中过期缓存时，2026-12-02 实测跑通）**：若 `get_content` 返回的 CSV 中公式列（当前价/投入/当前/盈亏/总计/基数/收益/收益率）**全为空**，且 `NOW()` 序列值停在旧年份（如 45748.4 ≈ 2025-04，当日应为 46358），说明读到的是文档旧版本缓存。**重试 get_content 无效**（连续两次字节完全一致），不要反复重试；改用 `sheet.get_cell_data` 直读单元格实时计算值：
+
+```bash
+# 1) 子表 ID（「整体」= 000001）
+cd "{TDOC_SKILL}" && "{PYTHON}" tencentdocs.py tdoc_call tencent-docs sheet.get_sheet_info '{"file_id":"fGemVXqsvRGM"}' > "{PROJECT}/.tmp_sheetinfo.json"
+# 2) include_formula=true 一次拿回 number_value + 公式源串
+cd "{TDOC_SKILL}" && "{PYTHON}" tencentdocs.py tdoc_call tencent-docs sheet.get_cell_data \
+  '{"file_id":"fGemVXqsvRGM","sheet_id":"000001","start_row":0,"end_row":20,"start_col":0,"end_col":25,"return_csv":false,"include_formula":true}' \
+  > "{PROJECT}/.tmp_cells.json"
+```
+
+从 `result.structuredContent.cells`（元素含 `row`/`col`/`value_type`/`number_value`/`string_value`/`formula`）取值，**按 snapshot_live.py 的列约定重建 14 列定长 CSV**（切勿照抄 get_content「跳过空单元格」的压缩格式，列会错位）：
+
+| CSV 行 | 列位（0-based） | 数据来源（get_cell_data 真实列号） |
+|---|---|---|
+| 汇率行 | col1/2=`US > RMB,<US>`、col3/4=`HK > RMB,<HK>` | r0 c2 / c6 |
+| 表头 | 含「公司名称」 | 固定表头 |
+| 持仓 | col1=市场 col2=名称 col3=代码 col4=成本价 col9=数量 col10=投入 **col12=盈亏** | r4~r9 的 c1/c2/c3/c4/c9/c10/**c13** |
+| 总计 | col2=`总计`，col5/6/7=投入/当前/盈亏 | r10 的 c10/c11/c13（标签在 c2） |
+| 整体/国内/境外 | col8=标签，col9/10=投入/当前 | r12 / r14 / r16 的 c10/c11（标签在 **c9**） |
+| 年初/基数/收益/收益率 | col1=标签，col2=数值 | r15/r17/r18/r19 的 c2 |
+
+⚠️ 文档真实列号比 CSV 列号大 1（c3 空列在 get_content 里被压缩掉）；按上表落位即可。汇率必须用 `get_cell_data` 的实时值（`=STOCK("USDCNY.FX",8)`），不要用 get_content 的旧缓存汇率。重建后做两项自检：`total_pnl == regions.整体.current − base` 且 `regions.整体.current == Σ持仓当前`（≠文档固定值），确认实时自算生效。此路径等价于「打开文档等 =STOCK() 渲染后读取」，且不受客户端是否打开影响。
+
 ### 3. 解析 CSV
 
 用 Python `csv.reader` 解析 content。定位表头行（**0-based 索引 r[1]="市场"、r[2] 含"公司名称"**，表头首列 r[0] 为空字符串；不要用 r[2]/r[3] 匹配，会定位失败）和结束行（row[1]="收益率"，**必须匹配 row[1] 而非 row[0]**——文档后部年度收益表头行 row[0]="收益率"（如 idx 269）也会匹配 row[0]，取第一个 row[1] 匹配才是汇总行（如 idx 24），否则段落过长会混入清仓复盘/收支/年度收益表等无关数据）。提取从 `max(0, header-3)` 到 `收益率` 行的段（含汇率行），写入 `{PROJECT}/.tmp_csv.csv`。
