@@ -2169,7 +2169,7 @@ document.querySelectorAll('.section-head h2').forEach(title => {
   const cagr = stats.annual_cagr;
   if (cagr != null) {
     const color = cagr >= 0 ? PROFIT : LOSS;
-    let html = '<td style="font-weight:700;padding:4px 12px 4px 8px;white-space:nowrap;">整体</td>'
+    let html = '<td style="font-weight:700;padding:11px 16px;white-space:nowrap;">整体</td>'
       + '<td style="text-align:center;font-weight:600;padding:8px;">' + (stats.annual_cumulative_nav || 0).toFixed(4) + '</td>'
       + '<td style="text-align:center;padding:8px;color:' + color + ';font-weight:700;">' + (cagr >= 0 ? '+' : '') + cagr.toFixed(2) + '%</td>';
     if (showBench) {
