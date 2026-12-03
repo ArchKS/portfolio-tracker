@@ -1072,6 +1072,14 @@ const scrubHaptic = (() => {
 })();
 // ai coding: 单指拖动平移图表长按三百五十毫秒进入读数模式松手隐藏光标 2026/11/06: 16:31
 document.querySelectorAll('#chartMaster,#chartDrawdown,#chartPosition').forEach(host => {
+  // ai coding: 普通滚轮绕过 ECharts 的默认拦截，保留页面滚动 2026/12/03: 10:47
+  const keepPageScroll = event => {
+    if (!event.ctrlKey) event.stopPropagation();
+  };
+  for (const type of ['wheel', 'mousewheel']) {
+    host.addEventListener(type, keepPageScroll, { capture: true, passive: true });
+  }
+
   let gesture = null;
   let holdTimer = null;
   const chart = () => echarts.getInstanceByDom(host);
@@ -1142,21 +1150,60 @@ function bindScrubHaptic(chart) {
   });
   chart.on('hideTip', () => { lastIdx = null; });
 }
-// ai coding: 极值标签保持错位排布收益类标签与圆点按正负显示全局盈亏色 2026/11/06: 18:31
-function tvExtremum(color, unit, lane, values, signed = false) {
-  const pointColor = value => signed ? (value > 0 ? PROFIT : value < 0 ? LOSS : INK3) : color;
-  const num = p => String(+p.value.toFixed(2)) + unit;
-  const lbl = (position, offset, value) => ({ show: true, position, distance: 7, offset,
-    formatter: num, color: pointColor(value), fontSize: 10, fontFamily: FONT,
-    backgroundColor: 'rgba(255,255,255,0.94)', padding: [3, 4], borderRadius: 2 });
+// ai coding: 按可见日期内的有效数据定位极值，标签朝绘图区内对齐 2026/12/03: 10:50
+function tvExtremum(dates, [first, last], { values, color, unit, lane = 0, vertical = false }) {
+  let maxIndex = -1;
+  let minIndex = -1;
+  for (let index = first; index <= last; index++) {
+    const value = values[index];
+    if (!Number.isFinite(value)) continue;
+    if (maxIndex < 0 || value > values[maxIndex]) maxIndex = index;
+    if (minIndex < 0 || value < values[minIndex]) minIndex = index;
+  }
+  const point = (index, isMax) => {
+    const value = values[index];
+    const inward = index <= (first + last) / 2 ? 'right' : 'left';
+    return {
+      coord: [dates[index], value],
+      value,
+      label: {
+        show: true, position: vertical ? (isMax ? 'top' : 'bottom') : inward,
+        distance: vertical ? 10 : 7, offset: [0, (isMax ? 1 : -1) * lane * 16],
+        formatter: String(+value.toFixed(2)) + unit, color, fontSize: 10, fontFamily: FONT,
+        backgroundColor: 'rgba(255,255,255,0.94)', padding: [3, 4], borderRadius: 2
+      }
+    };
+  };
+  const data = [];
+  if (maxIndex >= 0) {
+    data.push(point(maxIndex, true));
+    if (minIndex !== maxIndex) data.push(point(minIndex, false));
+  }
   return {
     symbol: 'circle', symbolSize: 4,
     itemStyle: { color, borderColor: '#fff', borderWidth: 1 },
-    data: [
-      { type: 'max', itemStyle: { color: pointColor(Math.max(...values)) }, label: lbl(values.indexOf(Math.max(...values)) < values.length / 2 ? 'right' : 'left', [0, (lane || 0) * 16], Math.max(...values)) },
-      { type: 'min', itemStyle: { color: pointColor(Math.min(...values)) }, label: lbl(values.indexOf(Math.min(...values)) < values.length / 2 ? 'right' : 'left', [0, -(lane || 0) * 16], Math.min(...values)) }
-    ]
+    data
   };
+}
+// ai coding: 缩放平移或切换图例时重算唯一可见曲线的视口极值 2026/12/03: 10:50
+function bindVisibleExtrema(chart, dates, lines) {
+  const update = () => {
+    const model = chart.getModel();
+    const range = model.getComponent('xAxis').axis.scale.getExtent();
+    const selected = model.getComponent('legend').option.selected || {};
+    const visible = Object.keys(lines).filter(name => selected[name] !== false);
+    chart.setOption({
+      series: Object.entries(lines).map(([name, options]) => ({
+        name,
+        markPoint: visible.length === 1 && visible[0] === name
+          ? tvExtremum(dates, range, options)
+          : { data: [] }
+      }))
+    });
+  };
+  update();
+  chart.on('datazoom', update);
+  chart.on('legendselectchanged', update);
 }
 function tvBaseOption(pointCount) {
   // ai coding: 所有折线图统一单行读数上下留白和日期图例间距 2026/11/06: 16:40
@@ -1167,10 +1214,10 @@ function tvBaseOption(pointCount) {
     textStyle: { fontFamily: FONT },
     // ai coding: 所有折线图统一左侧零留白右侧十二像素安全间距 2026/11/06: 18:50
     grid: { left: 0, right: 12, top: 30, bottom: isMobileView ? 30 : 32, containLabel: true },
-    // ai coding: 折线图启用双指缩放与单指平移长按时暂停平移 2026/11/06: 16:31
+    // ai coding: 折线图支持 Ctrl 加滚轮及触屏双指缩放，长按时暂停平移 2026/12/03: 10:45
     dataZoom: [{ type: 'inside', xAxisIndex: 0, filterMode: 'none',
       start: 0, end: 100, minValueSpan: 1, throttle: 50,
-      zoomOnMouseWheel: false, moveOnMouseMove: true, moveOnMouseWheel: false,
+      zoomOnMouseWheel: 'ctrl', moveOnMouseMove: true, moveOnMouseWheel: false,
       preventDefaultMouseMove: false }],
     legend: isMobileView
       ? { left: 'center', bottom: 0, ...legendBase }
@@ -1292,17 +1339,6 @@ const summarySeriesDefaults = { asset: false, pnl: false, roi: true };
 // ai coding: 隐藏金额时主图仅显示收益率曲线避免曲线与刻度泄露资产收益金额 2026/11/07: 14:10
 const defaultSeriesVisible = key => !moneyVisible ? key === 'roi' : typeof summarySeriesConfig[key] === 'boolean'
   ? summarySeriesConfig[key] : summarySeriesDefaults[key];
-// ai coding: 主图仅一条曲线可见时生成最大最小值标记多条或零条时清空 2026/11/06: 19:25
-const masterSelection = { '资产': defaultSeriesVisible('asset'), '收益': defaultSeriesVisible('pnl'), '收益率': defaultSeriesVisible('roi') };
-const masterExtrema = {
-  '资产': tvExtremum(C_ASSET, '万', 1, assetWan),
-  '收益': tvExtremum(C_PNL, '万', 2, pnlWan),
-  '收益率': tvExtremum(C_ROI, '%', 0, roiVals)
-};
-function masterMarkPoint(name, selected) {
-  const visible = Object.keys(masterExtrema).filter(key => selected[key] !== false);
-  return { ...masterExtrema[name], data: visible.length === 1 && visible[0] === name ? masterExtrema[name].data : [] };
-}
 const masterChart = echarts.init(document.getElementById('chartMaster'));
 masterChart.setOption({
   ...tvBaseOption(dates.length),
@@ -1327,27 +1363,23 @@ masterChart.setOption({
     { name: '资产', type: 'line', data: assetWan, yAxisIndex: 0,
       // ai coding: 资产曲线去掉末端名称保留固定灰色与统一线宽 2026/11/06: 19:25
       symbol: 'none', showSymbol: false, endLabel: { show: false },
-      smooth: 0.3, lineStyle: { color: C_ASSET, width: LW_MAIN }, itemStyle: { color: C_ASSET },
-      // ai coding: 资产极值初始显隐遵循配置中的可见曲线数量 2026/11/06: 19:25
-      markPoint: masterMarkPoint('资产', masterSelection) },
+      smooth: 0.3, lineStyle: { color: C_ASSET, width: LW_MAIN }, itemStyle: { color: C_ASSET } },
     { name: '收益', type: 'line', data: pnlWan, yAxisIndex: 0,
       // ai coding: 收益曲线去掉末端名称保留固定深红与统一线宽 2026/11/06: 19:25
       symbol: 'none', showSymbol: false, endLabel: { show: false },
-      smooth: 0.3, lineStyle: { color: C_PNL, width: LW_MAIN }, itemStyle: { color: C_PNL },
-      // ai coding: 收益极值初始显隐遵循配置中的可见曲线数量 2026/11/06: 19:25
-      markPoint: masterMarkPoint('收益', masterSelection) },
+      smooth: 0.3, lineStyle: { color: C_PNL, width: LW_MAIN }, itemStyle: { color: C_PNL } },
     { name: '收益率', type: 'line', data: roiVals, yAxisIndex: 1,
       // ai coding: 收益率曲线去掉末端名称保留固定深绿与统一线宽 2026/11/06: 19:25
       symbol: 'none', showSymbol: false, endLabel: { show: false },
-      smooth: 0.3, lineStyle: { color: C_ROI, width: LW_MAIN }, itemStyle: { color: C_ROI },
-      // ai coding: 收益率极值初始显隐遵循配置中的可见曲线数量 2026/11/06: 19:25
-      markPoint: masterMarkPoint('收益率', masterSelection) }
+      smooth: 0.3, lineStyle: { color: C_ROI, width: LW_MAIN }, itemStyle: { color: C_ROI } }
   ]
 });
 bindScrubHaptic(masterChart);
-// ai coding: 点击图例后同步极值标记仅为唯一可见曲线显示最大最小值 2026/11/06: 19:25
-masterChart.on('legendselectchanged', event => {
-  masterChart.setOption({ series: Object.keys(masterExtrema).map(name => ({ name, markPoint: masterMarkPoint(name, event.selected) })) });
+// ai coding: 主图三条曲线接入视口极值并沿用原有颜色单位及标签错位 2026/12/03: 10:50
+bindVisibleExtrema(masterChart, dates, {
+  '资产': { values: assetWan, color: C_ASSET, unit: '万', lane: 1 },
+  '收益': { values: pnlWan, color: C_PNL, unit: '万', lane: 2 },
+  '收益率': { values: roiVals, color: C_ROI, unit: '%' }
 });
 
 // ── 03 Drawdown (ECharts 面积线) ──
@@ -1372,22 +1404,19 @@ drawdownChart.setOption({
       areaStyle: { origin: 'end', color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
         { offset: 0, color: 'rgba(255,255,255,0.06)' },
         { offset: 1, color: 'rgba(0,0,0,0.48)' }
-      ]) },
-      markPoint: tvExtremum(INK, '%', 0, ddOverall) }
+      ]) } }
   ]
 });
 bindScrubHaptic(drawdownChart);
+// ai coding: 回撤曲线标记可见日期内的最高和最低回撤 2026/12/03: 10:50
+bindVisibleExtrema(drawdownChart, dates, { '回撤': { values: ddOverall, color: INK, unit: '%' } });
 
 // ── 04 Position rate (ECharts 单折线) ──
 const posRateData = snapshots.map(s => (s.summary || {}).holdings_pos_curr_pct);
 // ai coding: 仓位率纵轴按有效数据极值上下各增加十个百分点 2026/11/06: 16:22
-// ai coding: 仓位率极值标签上下分离最大值置于曲线上方最小值置于下方 2026/11/06: 16:35
 const validPositionRates = posRateData.filter(Number.isFinite);
 const positionMin = validPositionRates.length ? Math.min(...validPositionRates) - 10 : -10;
 const positionMax = validPositionRates.length ? Math.max(...validPositionRates) + 10 : 10;
-const positionExtremum = tvExtremum(INK, '%', 0, posRateData);
-positionExtremum.data[0].label = { ...positionExtremum.data[0].label, position: 'top', distance: 10, offset: [0, 0] };
-positionExtremum.data[1].label = { ...positionExtremum.data[1].label, position: 'bottom', distance: 10, offset: [0, 0] };
 const positionChart = echarts.init(document.getElementById('chartPosition'));
 positionChart.setOption({
   ...tvBaseOption(dates.length),
@@ -1404,12 +1433,12 @@ positionChart.setOption({
     splitLine: { show: false } },
   series: [
     { name: '仓位', type: 'line', data: posRateData, symbol: 'none', smooth: 0.3,
-      lineStyle: { color: INK, width: LW_MAIN }, itemStyle: { color: INK },
-      // ai coding: 仓位率只保留数据曲线和极值删除辅助横向网格系列 2026/11/06: 20:02
-      markPoint: positionExtremum }
+      lineStyle: { color: INK, width: LW_MAIN }, itemStyle: { color: INK } }
   ]
 });
 bindScrubHaptic(positionChart);
+// ai coding: 仓位率按可见日期标记极值，最高点标签在上方、最低点标签在下方 2026/12/03: 10:50
+bindVisibleExtrema(positionChart, dates, { '仓位': { values: posRateData, color: INK, unit: '%', vertical: true } });
 // ai coding: 三张折线图初始展示最新值并在交互结束后保留最后查看日期读数同步图例显隐 2026/11/06: 19:42
 function bindLatestReading(chart) {
   const host = chart.getDom();
