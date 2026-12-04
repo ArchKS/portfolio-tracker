@@ -1,3 +1,4 @@
 __pycache__
 .tmp_*.csv
 .tmp_*.json
+.tmp_*.err
