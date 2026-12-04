@@ -75,7 +75,7 @@ cd "{TDOC_SKILL}" && "{PYTHON}" tencentdocs.py tdoc_call tencent-docs sheet.get_
 | 整体/国内/境外 | col8=标签，col9/10=投入/当前 | r12 / r14 / r16 的 c10/c11（标签在 **c9**） |
 | 年初/工资结余/基数/收益/收益率 | col1=标签，col2=数值 | r15/r16/r17/r18/r19 的 c2（工资结余 r16 同时含“境外”区） |
 
-⚠️ 文档真实列号比 CSV 列号大 1（c3 空列在 get_content 里被压缩掉）；按上表落位即可。汇率必须用 `get_cell_data` 的实时值（`=STOCK("USDCNY.FX",8)`），不要用 get_content 的旧缓存汇率。重建后做两项自检：`total_pnl == regions.整体.current − base` 且 `regions.整体.current == Σ持仓当前`（≠文档固定值），确认实时自算生效。此路径等价于「打开文档等 =STOCK() 渲染后读取」，且不受客户端是否打开影响。
+⚠️ 文档真实列号比 CSV 列号大 1（c3 空列在 get_content 里被压缩掉）；按上表落位即可。汇率必须用 `get_cell_data` 的实时值（`=STOCK("USDCNY.FX",8)`），不要用 get_content 的旧缓存汇率。重建后做三项自检：① `Σ持仓投入 == 总计行投入`；② `total_pnl == regions.整体.current − base`；③ **`regions.整体.current == Σ持仓当前 + cash_diff`**（`cash_diff = 文档整体当前 − 文档持仓当前`，由文档固定，本次 12-04 为 126,000）且 **`regions.整体.current ≠ 文档固定「整体」当前值`** —— 第③项才是判定「实时自算生效」的硬指标。⚠️ 不要照抄旧版「`regions.整体.current == Σ持仓当前`」：该式**仅在 cash_diff=0 时成立**（如 12-01~12-02 现金差额归零那几档），12-04 起文档恢复 12.6 万现金调整后必然不相等，误用会把正常结果判成失败。此路径等价于「打开文档等 =STOCK() 渲染后读取」，且不受客户端是否打开影响。
 
 ### 3. 解析 CSV
 
