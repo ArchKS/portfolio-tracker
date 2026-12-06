@@ -96,7 +96,7 @@ def parse_holdings(csv_text):
 
         # Summary area
         if past_total:
-            if col8 in ("整体","国内","境外"):
+            if col8 in ("整体","国内","境外") and (parse_amount(row[9]) is not None or parse_amount(row[10]) is not None):
                 regions[col8] = {
                     "invested": parse_amount(row[9]),
                     "current": parse_amount(row[10]),

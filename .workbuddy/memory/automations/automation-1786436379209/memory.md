@@ -974,4 +974,13 @@
 - 部署 public/ 成功（verified=true），固定域名/sharecode 不变；curl HTTP 200，线上 515,708 字节与本地一致，2026-12-04 16:40、43126.97、1.68、-13.48、6.59 全部命中。
 - 临时文件 8 个全部清理；.wbapp_*.genie 保留；**.gitignore 补 `.tmp_*.err`**（原先 .tmp_raw.err 被误跟踪，本次删除）；git commit **03948a9**（6 files），push 一次成功（b149ba5..03948a9），main 与 origin/main 同步。
 - 遗留：无。当日 06:02 已有快照（commit b149ba5），本次为 16:40 收盘档覆盖更新。
+
+## 2026-12-05 16:38 执行记录 — ⚠️ 本地全链路成功、公网部署失败（DNS 劫持/SNI 阻断）
+- 方案A `get_content` 第三次命中过期缓存 → 直接走方案A''（`sheet.get_sheet_info` + `sheet.get_cell_data` include_formula=true）重建 14 列 CSV。单元格 NOW=46360.62(=12-04，周六文档未重算) 但静态值有效；实时价由 westock 覆盖。汇率 US 6.6672/HK 0.8506、总计投入 2,172,577.40/当前 2,490,456.96、整体 2,298,577.40/2,616,456.96、cash_diff=126,000、基数 2,562,000。三项自检通过，整体.current 2,611,554.15 ≠ 文档固定值（实时自算生效）。
+- westock-mcp MCP 原生可用，8 码一次 data_quote 批量取全。周六 A/H 沿用 12-04 收盘，美股 12-04 收盘 SMMT 29.05/+2.58%、SY 2.01/-3.37%。指数 YTD 交叉验算通过：沪深300 -13.48%、纳指 4.07%。
+- 结果：6 只（有效 5 只）| 投入 2,172,577.41 | 当前 2,485,554.15 | 持仓收益 +312,976.74(+14.41%) | 总收益 +49,554.15 | 总收益率 +1.93%。基准 CAGR：沪深300 -4.17%、纳指 +9.45%。
+- **部署失败（唯一未达标项）**：`workbuddy_sites_deploy` 3 次（含重试/稍后重试）全部 `SITES_APP_LOOKUP_FAILED / ECONNRESET`。根因：`www.workbuddy.cn/console/as/genie-baas/control/applications/detail` 的 TLS Client Hello 后被 RST；系统 DNS 劫持到 119.188.175.73/116.196.150.241，DoH 权威真实 IP（183.131.191.220 等）直连与代理 7897 隧道均失败 → SNI 阻断/DNS 劫持类持续性网络管制，非瞬时抖动。今晨 06:02 档同样失败。`app.workbuddy.host` 200 可达，仅 www.workbuddy.cn 被阻断。
+- 线上固定链接 HTTP 200 但仍是 12-04 16:40:37 旧内容（515,708 字节 / total_pnl 43126.97），不含当日 12-05 16:38 与 49554.15；本地 report.html + public/index.html 已最新（515,698 字节）。
+- 临时文件 10 个全清；.wbapp_*.genie 保留；git commit **ad6fcec**（5 files），push 一次成功（425e290..ad6fcec），main 与 origin/main 同步。
+- **后续处置**：网络恢复后只需重跑部署（参数不变，public/ 目录），再 curl 验证当日快照时间与 total_pnl。判定部署是否真上线，务必以固定链接页面含当日 `YYYY-MM-DD HH:MM` 与当日 total_pnl 为准，不能只看工具返回。
 - 遗留：无。今晨 06:02 档 get_content 仍正常（base 同为 2,562,000），异常发生在其后；若复现直接按 SKILL.md 方案A'' 处理，勿反复重试 get_content。
