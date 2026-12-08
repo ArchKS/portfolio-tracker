@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-09",
+  "snapshot_time": "2026-12-09 06:02:47 +08:00",
+  "source": "westock-mcp 实时行情",
+  "file_id": "fGemVXqsvRGM",
+  "doc_date": null,
+  "exchange_rates": {
+    "US": 6.6716,
+    "HK": 0.8515
+  },
+  "summary": {
+    "holdings_pos_cost_pct": 96.5136,
+    "holdings_pos_curr_pct": 96.96,
+    "holdings_roi": 15.1828,
+    "holdings_invested": 2214628.6599999997,
+    "holdings_current": 2550871.79,
+    "holdings_pnl": 336243.13,
+    "holdings_dividends": 0,
+    "year_start": 2505000.0,
+    "salary_surplus": 57000.0,
+    "base": 2562000.0,
+    "total_pnl": 68871.79,
+    "total_roi": 2.69,
+    "regions": {
+      "整体": {
+        "invested": 2294628.66,
+        "current": 2630871.79,
+        "pnl": 336243.13
+      },
+      "国内": {
+        "invested": 0,
+        "current": 0.0,
+        "pnl": 0.0
+      },
+      "境外": {
+        "invested": 2214628.6599999997,
+        "current": 2630871.79,
+        "pnl": 416243.13
+      }
+    }
+  },
+  "holdings": [
+    {
+      "market": "HK",
+      "currency": "HKD",
+      "name": "康方生物",
+      "code": "09926.HK",
+      "cost_price_raw": "82.346",
+      "current_price_raw": "90.1",
+      "cost_price": 82.346,
+      "current_price": 90.1,
+      "quantity": 18000,
+      "invested": 1262117.14,
+      "current": 1380962.7,
+      "pnl": 118845.56,
+      "roi": 9.4164,
+      "dividends": null,
+      "pos_cost_pct": 55.0031,
+      "pos_curr_pct": 52.4907
+    },
+    {
+      "market": "HK",
+      "currency": "HKD",
+      "name": "亚盛医药",
+      "code": "06855.HK",
+      "cost_price_raw": "32.157",
+      "current_price_raw": "31.98",
+      "cost_price": 32.157,
+      "current_price": 31.98,
+      "quantity": 24000,
+      "invested": 657160.45,
+      "current": 653543.28,
+      "pnl": -3617.17,
+      "roi": -0.5504,
+      "dividends": null,
+      "pos_cost_pct": 28.6391,
+      "pos_curr_pct": 24.8413
+    },
+    {
+      "market": "HK",
+      "currency": "HKD",
+      "name": "海螺水泥",
+      "code": "00914.HK",
+      "cost_price_raw": "20.9",
+      "current_price_raw": "17.54",
+      "cost_price": 20.9,
+      "current_price": 17.54,
+      "quantity": 0,
+      "invested": 0,
+      "current": 0,
+      "pnl": 0,
+      "roi": -16.0766,
+      "dividends": null,
+      "pos_cost_pct": 0.0,
+      "pos_curr_pct": 0.0
+    },
+    {
+      "market": "US",
+      "currency": "USD",
+      "name": "SMMT",
+      "code": "SMMT.US",
+      "cost_price_raw": "7.923",
+      "current_price_raw": "25.54",
+      "cost_price": 7.923,
+      "current_price": 25.54,
+      "quantity": 1800,
+      "invested": 95146.36,
+      "current": 306706.8,
+      "pnl": 211560.44,
+      "roi": 222.3526,
+      "dividends": null,
+      "pos_cost_pct": 4.1465,
+      "pos_curr_pct": 11.658
+    },
+    {
+      "market": "US",
+      "currency": "USD",
+      "name": "新氧",
+      "code": "SY.US",
+      "cost_price_raw": "1.8",
+      "current_price_raw": "2.0",
+      "cost_price": 1.8,
+      "current_price": 2.0,
+      "quantity": 5000,
+      "invested": 60044.4,
+      "current": 66716.0,
+      "pnl": 6671.6,
+      "roi": 11.1111,
+      "dividends": null,
+      "pos_cost_pct": 2.6167,
+      "pos_curr_pct": 2.5359
+    },
+    {
+      "market": "HK",
+      "currency": "HKD",
+      "name": "赣锋",
+      "code": "01772.HK",
+      "cost_price_raw": "19.14",
+      "current_price_raw": "19.52",
+      "cost_price": 19.14,
+      "current_price": 19.52,
+      "quantity": 8600,
+      "invested": 140160.31,
+      "current": 142943.01,
+      "pnl": 2782.7,
+      "roi": 1.9854,
+      "dividends": null,
+      "pos_cost_pct": 6.1082,
+      "pos_curr_pct": 5.4333
+    }
+  ]
+}
