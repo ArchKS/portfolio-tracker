@@ -1045,3 +1045,7 @@
 - **部署失败（连续第二日）**：workbuddy_sites_deploy 2 次均 SITES_APP_LOOKUP_FAILED / ECONNRESET（TLS 握手被断）。7890 代理 DOWN，与 12-05/12-07/12-10 同款网络管制；git push 走 github 正常。本地 report.html + public/index.html 已最新（530,911 字节，16:36:53 档）。线上固定链接 HTTP 200 但仍是 12-10 06:01 版（526,702 字节）。
 - 临时文件全清（含 .tmp_cells.json）；.wbapp_*.genie 保留；git commit **582aa22**（4 files），push 一次成功（905f23d..582aa22）。
 - 后续处置：启动 Clash 代理后只需重跑部署（参数不变、public/ 目录），再 curl 验证固定链接含 `2026-12-11 16:36` 与 -29993.14。连续两日部署被阻断，建议用户检查代理常开。
+
+### 2026-12-11 19:02 补推 — 部署成功，线上已更新
+- 用户指令「推送」：git commit fb5d821（执行记录）push 成功（582aa22..fb5d821）；随后重试 workbuddy_sites_deploy（参数不变、public/）一次成功（verified=true），域名/sharecode 不变。代理 7890 仍 DOWN，但发布通道已恢复 → 16:30 档的 ECONNRESET 为间歇性阻断，非持续管制；下次部署失败可隔段时间重试而非只等代理。
+- curl 验证：HTTP 200、530,911 字节与本地一致，`2026-12-11 16:36`、-29993.14、-13.83 全部命中。线上与本地同步，无遗留。
