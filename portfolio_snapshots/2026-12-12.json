@@ -1,31 +1,31 @@
 {
   "date": "2026-12-12",
-  "snapshot_time": "2026-12-12 06:01:17 +08:00",
+  "snapshot_time": "2026-12-12 16:32:19 +08:00",
   "source": "westock-mcp 实时行情",
   "file_id": "fGemVXqsvRGM",
   "doc_date": null,
   "exchange_rates": {
-    "US": 6.679,
-    "HK": 0.8524
+    "US": 6.6781,
+    "HK": 0.8525
   },
   "summary": {
-    "holdings_pos_cost_pct": 99.8276,
+    "holdings_pos_cost_pct": 99.8275,
     "holdings_pos_curr_pct": 99.84,
-    "holdings_roi": 9.952,
-    "holdings_invested": 2314332.8000000003,
-    "holdings_current": 2544654.3600000003,
-    "holdings_pnl": 230321.56,
-    "holdings_dividends": 214460.3,
+    "holdings_roi": 9.9499,
+    "holdings_invested": 2314549.72,
+    "holdings_current": 2544845.85,
+    "holdings_pnl": 230296.13,
+    "holdings_dividends": 0,
     "year_start": 2505000.0,
-    "salary_surplus": null,
+    "salary_surplus": 75000.0,
     "base": 2580000.0,
-    "total_pnl": -31345.64,
+    "total_pnl": -31154.15,
     "total_roi": -1.21,
     "regions": {
       "整体": {
-        "invested": 2318330.0,
-        "current": 2548654.36,
-        "pnl": 230324.36
+        "invested": 2318549.71,
+        "current": 2548845.85,
+        "pnl": 230296.14
       },
       "国内": {
         "invested": 0,
@@ -33,9 +33,9 @@
         "pnl": 0.0
       },
       "境外": {
-        "invested": 2314332.8,
-        "current": 2548654.36,
-        "pnl": 234321.56
+        "invested": 2314549.7199999997,
+        "current": 2548845.85,
+        "pnl": 234296.13
       }
     }
   },
@@ -50,13 +50,13 @@
       "cost_price": 82.346,
       "current_price": 86.8,
       "quantity": 12000,
-      "invested": 842301.0,
-      "current": 887859.84,
-      "pnl": 45558.84,
+      "invested": 842399.58,
+      "current": 887964.0,
+      "pnl": 45564.42,
       "roi": 5.4089,
-      "dividends": 38398.9,
-      "pos_cost_pct": 36.3322,
-      "pos_curr_pct": 34.8364
+      "dividends": null,
+      "pos_cost_pct": 36.333,
+      "pos_curr_pct": 34.8379
     },
     {
       "market": "HK",
@@ -68,13 +68,13 @@
       "cost_price": 31.81,
       "current_price": 31.06,
       "quantity": 30000,
-      "invested": 813445.0,
-      "current": 794266.32,
-      "pnl": -19178.68,
+      "invested": 813540.75,
+      "current": 794359.5,
+      "pnl": -19181.25,
       "roi": -2.3577,
-      "dividends": -31965.0,
-      "pos_cost_pct": 35.0875,
-      "pos_curr_pct": 31.1641
+      "dividends": null,
+      "pos_cost_pct": 35.0883,
+      "pos_curr_pct": 31.1655
     },
     {
       "market": "US",
@@ -86,13 +86,13 @@
       "cost_price": 7.923,
       "current_price": 23.96,
       "quantity": 1800,
-      "invested": 95251.9,
-      "current": 288051.91,
-      "pnl": 192800.01,
+      "invested": 95239.06,
+      "current": 288013.1,
+      "pnl": 192774.04,
       "roi": 202.4107,
-      "dividends": 202538.0,
-      "pos_cost_pct": 4.1086,
-      "pos_curr_pct": 11.3021
+      "dividends": null,
+      "pos_cost_pct": 4.1077,
+      "pos_curr_pct": 11.2997
     },
     {
       "market": "HK",
@@ -104,13 +104,13 @@
       "cost_price": 350.63,
       "current_price": 347.2,
       "quantity": 500,
-      "invested": 149439.0,
-      "current": 147976.64,
-      "pnl": -1462.36,
+      "invested": 149456.04,
+      "current": 147994.0,
+      "pnl": -1462.04,
       "roi": -0.9782,
-      "dividends": 4419.69,
-      "pos_cost_pct": 6.446,
-      "pos_curr_pct": 5.8061
+      "dividends": null,
+      "pos_cost_pct": 6.4461,
+      "pos_curr_pct": 5.8063
     },
     {
       "market": "HK",
@@ -122,13 +122,13 @@
       "cost_price": 17.682,
       "current_price": 17.65,
       "quantity": 10000,
-      "invested": 150721.0,
-      "current": 150448.6,
-      "pnl": -272.4,
+      "invested": 150739.05,
+      "current": 150466.25,
+      "pnl": -272.8,
       "roi": -0.181,
-      "dividends": -1295.65,
-      "pos_cost_pct": 6.5013,
-      "pos_curr_pct": 5.9031
+      "dividends": null,
+      "pos_cost_pct": 6.5014,
+      "pos_curr_pct": 5.9033
     },
     {
       "market": "HK",
@@ -140,13 +140,13 @@
       "cost_price": 19.14,
       "current_price": 19.02,
       "quantity": 8600,
-      "invested": 140308.0,
-      "current": 139428.77,
-      "pnl": -879.23,
+      "invested": 140324.91,
+      "current": 139445.13,
+      "pnl": -879.78,
       "roi": -0.627,
-      "dividends": -3005.56,
-      "pos_cost_pct": 6.0521,
-      "pos_curr_pct": 5.4707
+      "dividends": null,
+      "pos_cost_pct": 6.0523,
+      "pos_curr_pct": 5.4709
     },
     {
       "market": "US",
@@ -158,13 +158,13 @@
       "cost_price": 1.8,
       "current_price": 2.15,
       "quantity": 6000,
-      "invested": 72133.2,
-      "current": 86159.1,
-      "pnl": 14025.9,
+      "invested": 72123.48,
+      "current": 86147.49,
+      "pnl": 14024.01,
       "roi": 19.4444,
-      "dividends": 6812.58,
-      "pos_cost_pct": 3.1114,
-      "pos_curr_pct": 3.3806
+      "dividends": null,
+      "pos_cost_pct": 3.1107,
+      "pos_curr_pct": 3.3799
     },
     {
       "market": "US",
@@ -176,13 +176,13 @@
       "cost_price": 16.88,
       "current_price": 16.79,
       "quantity": 450,
-      "invested": 50733.7,
-      "current": 50463.18,
-      "pnl": -270.52,
+      "invested": 50726.85,
+      "current": 50456.38,
+      "pnl": -270.47,
       "roi": -0.5332,
-      "dividends": -1442.66,
-      "pos_cost_pct": 2.1884,
-      "pos_curr_pct": 1.98
+      "dividends": null,
+      "pos_cost_pct": 2.1879,
+      "pos_curr_pct": 1.9796
     }
   ]
 }
