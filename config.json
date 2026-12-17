@@ -138,6 +138,14 @@
         "annualized": null
       },
       {
+        "name": "传奇生物",
+        "buy_date": "2025-06-04",
+        "sell_date": "2026-12-16",
+        "buy_amount": 25,
+        "profit": -0.6,
+        "annualized": null
+      },
+      {
         "name": "海螺水泥",
         "buy_date": "2026-04-10",
         "sell_date": null,
