@@ -365,13 +365,21 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .ht-detail{margin-top:18px;padding-top:18px;border-top:1px solid var(--rule);min-height:120px;}
 .ht-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;}
 .ht-detail-head b{font-weight:500;font-size:18px;color:var(--ink);}
-.ht-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;}
+/* ai coding: 将交易图缩略图对齐详情标题，弹窗内完整展示原图 2026/12/17: 16:13 */
+.ht-picture-preview{display:grid;place-items:center;width:clamp(56px,20vw,104px);height:36px;padding:0;border:none;background:var(--paper);overflow:hidden;cursor:zoom-in;}
+.ht-picture-preview img{display:block;width:100%;height:34px;border-radius:8px;}
+.ht-picture-dialog{margin:auto;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:6px;background:var(--paper);color:var(--ink);}
+.ht-picture-dialog::backdrop{background:rgba(0,0,0,.72);}
+.ht-picture-dialog form{display:flex;justify-content:flex-end;}
+.ht-picture-dialog button{width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit;font-size:26px;cursor:pointer;}
+.ht-picture-dialog img{display:block;max-width:100%;max-height:calc(100dvh - 68px);object-fit:contain;margin-inline:auto;}
+/* ai coding: 将时间线详情的八个指标等宽排列为四列两行 2026/12/17: 16:04 */
+.ht-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;}
 .ht-metric span{display:block;font-size:12px;color:var(--ink-2);}
 .ht-metric strong{display:block;font-weight:500;font-size:20px;margin-top:5px;color:var(--ink);font-variant-numeric:tabular-nums;}
 .ht-metric strong.ht-profit,.ht-metric strong.ht-loss{color:var(--ht-tone);}
-.ht-status{grid-column:2/-1;align-self:center;font-size:13px;color:var(--ink-2);}
-/* ai coding: 手机端抵消标的行内边距让线段对齐年份刻度 2026/11/23: 17:04 */
-@media(max-width:480px){.ht-row{grid-template-columns:62px minmax(0,1fr);gap:8px;padding: 0 10px;}.ht-axis{margin-left:90px;}.ht-track{margin-inline:10px;}.ht-name,.ht-annual{font-size:12px;}.ht-metric strong{font-size:18px;}.ht-detail-head{font-size:11px;}}
+/* ai coding: 手机端保留线段与刻度对齐并缩小指标间距和字号以容纳四列 2026/12/17: 16:04 */
+@media(max-width:480px){.ht-row{grid-template-columns:62px minmax(0,1fr);gap:8px;padding: 0 10px;}.ht-axis{margin-left:90px;}.ht-track{margin-inline:10px;}.ht-name,.ht-annual{font-size:12px;}.ht-metrics{column-gap:8px;}.ht-metric strong{font-size:clamp(12px,3.8vw,18px);}.ht-detail-head{font-size:11px;}}
 .timeline-empty{padding:32px;color:var(--ink-3);font-size:13px;}
 
 /* ── Stats grid ── */
@@ -2303,8 +2311,11 @@ def generate_report(snapshots, stats):
     timeline = config.get("timeline", {})
     if timeline.get("trades"):
         timeline["trades"] = filter_timeline_trades(timeline["trades"], snapshots)
-    config_json = json.dumps(config, ensure_ascii=False)
+    # ai coding: 内嵌交易图后从网页配置移除本地文件路径 2026/12/17: 16:13
     timeline_html = generate_timeline_html(config)
+    for trade in timeline.get("trades", []):
+        trade.pop("bspic", None)
+    config_json = json.dumps(config, ensure_ascii=False)
 
     # Calculate annual returns: historical (from config) + current year YTD (no annualization) + overall CAGR
     annual_data = []

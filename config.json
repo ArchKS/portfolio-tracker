@@ -103,7 +103,11 @@
         "sell_date": "2024-06-14",
         "buy_amount": 13.2,
         "profit": 5.1,
-        "annualized": null
+        "annualized": null,
+        "average_drawdown": -29.54,
+        "max_drawdown": -58.32,
+        "max_position": 25,
+        "bspic":"./timeline/meituan.jpeg"
       },
       {
         "name": "牧原股份",
@@ -111,7 +115,11 @@
         "sell_date": "2024-10-10",
         "buy_amount": 34.5,
         "profit": 1.5,
-        "annualized": null
+        "annualized": null,
+        "average_drawdown": -24.93,
+        "max_drawdown": -33.83,
+        "max_position": 60,
+        "bspic":"./timeline/mygf.jpeg"
       },
       {
         "name": "药明生物",
@@ -119,7 +127,11 @@
         "sell_date": "2025-04-08",
         "buy_amount": 10.8,
         "profit": 8.6,
-        "annualized": null
+        "annualized": null,
+        "average_drawdown": -8.89,
+        "max_drawdown": -19.52,
+        "max_position": 15,
+        "bspic":"./timeline/ymsw.jpeg"
       },
       {
         "name": "中矿资源",
@@ -127,7 +139,11 @@
         "sell_date": "2026-05-08",
         "buy_amount": 80,
         "profit": 112.1,
-        "annualized": null
+        "annualized": null,
+        "average_drawdown": -24.52,
+        "max_drawdown": -29.95,
+        "max_position": 80,
+        "bspic":"./timeline/zkzy.jpeg"
       },
       {
         "name": "天齐锂业",
@@ -135,7 +151,10 @@
         "sell_date": "2026-05-18",
         "buy_amount": 134.1,
         "profit": 22.2,
-        "annualized": null
+        "annualized": null,
+        "average_drawdown": -13.50,
+        "max_drawdown": -15.59,
+        "max_position": 45
       },
       {
         "name": "传奇生物",
@@ -143,7 +162,11 @@
         "sell_date": "2026-12-16",
         "buy_amount": 25,
         "profit": -0.6,
-        "annualized": null
+        "annualized": null,
+        "average_drawdown": -33.33,
+        "max_drawdown": -54.78,
+        "max_position": 25,
+        "bspic":"./timeline/legn.png"
       },
       {
         "name": "海螺水泥",

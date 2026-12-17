@@ -6,7 +6,14 @@ import json
 import math
 import os
 from datetime import date
+# ai coding: 使用十进制计算并四舍五入盈亏幅度 2026/12/17: 16:01
+from decimal import Decimal, ROUND_HALF_UP
 from html import escape
+
+# ai coding: 添加本地交易图的类型识别和内嵌编码支持 2026/12/17: 16:13
+import base64
+import mimetypes
+from pathlib import Path
 
 # ai coding: HTML 时间线按上海日期计算未清仓持有区间 2026/11/06: 18:24
 from datetime import datetime
@@ -254,6 +261,23 @@ def generate_timeline_svg(config=None, write_file=True):
     return svg
 
 
+# ai coding: 将配置的本地交易图嵌入单文件报告，忽略不可读取的图片 2026/12/17: 16:13
+def trade_picture_source(picture):
+    if not isinstance(picture, str) or not picture.strip():
+        return None
+    path = Path(PROJECT_DIR) / os.path.expanduser(picture)
+    mime_type, _ = mimetypes.guess_type(str(path))
+    if mime_type is None or not mime_type.startswith("image/"):
+        return None
+    try:
+        image_data = path.read_bytes()
+    except (OSError, ValueError):
+        return None
+    if not image_data:
+        return None
+    return f"data:{mime_type};base64,{base64.b64encode(image_data).decode('ascii')}"
+
+
 # ai coding: 用原生 HTML 细线端点替代内嵌 SVG 并以深红深绿同步标记线段与年化 2026/11/06: 18:24
 def generate_timeline_html(config):
     settings = config.get("timeline", {})
@@ -328,9 +352,30 @@ def generate_timeline_html(config):
         )
         name = escape(row["name"])
         interval = f'{row["buy"].isoformat()} → {endpoint.isoformat()}'
+        # ai coding: 为标的详情汇总投入资金、按利润计算的盈亏幅度以及回撤和仓位 2026/12/17: 16:01
+        buy_amount = trade.get("buy_amount")
+        trade_profit = trade.get("profit")
+        extra_metrics = {}
+        if settings["show_amount"] and buy_amount is not None:
+            extra_metrics["投入资金"] = f"{buy_amount}万"
+        if not row["open"] and trade_profit is not None and buy_amount is not None and buy_amount > 0:
+            rate = Decimal(str(trade_profit)) * 100 / Decimal(str(buy_amount))
+            rate = rate.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            extra_metrics["盈亏幅度"] = f"{rate:+.2f}%" if rate else "0.00%"
+        extra_metrics.update({
+            label: f"{trade[key]:{format_spec}}%"
+            for key, label, format_spec in (
+                ("average_drawdown", "平均回撤", ".2f"),
+                ("max_drawdown", "最大回撤", ".2f"),
+                ("max_position", "最大仓位", "g"),
+            )
+            if trade.get(key) is not None
+        })
+        # ai coding: 为详情提供未舍入的年化收益率和当前标的交易图 2026/12/17: 16:13
         rows.append({"name": row["name"], "interval": interval,
                      "parts": row["label"].split("｜"), "open": row["open"],
-                     "tone": tone, "years": f'{(endpoint - row["buy"]).days / 365.25:.2f}年'})
+                     "tone": tone, "years": years, "annualized": annual,
+                     "extraMetrics": extra_metrics, "picture": trade_picture_source(trade.get("bspic"))})
         aria = escape(f'{row["name"]} {interval} {row["label"]}', quote=True)
         html.append(
             f'<button type="button" class="ht-row ht-{tone}" data-holding="{index}" '
@@ -340,13 +385,20 @@ def generate_timeline_html(config):
             f'<i class="ht-line {"ht-open" if row["open"] else ""}"></i>'
             f'<span class="ht-annual">{numeric_html}</span></span></button>'
         )
-    # ai coding: 在滚动区域和标的详情之间加入默认隐藏的横向滚动条 2026/11/23: 17:08
+    # ai coding: 在时间线详情后加入复用的交易图放大弹窗 2026/12/17: 16:13
     html.append(
         '</div></div></div>'
         '<input class="ht-scrollbar" type="range" min="0" step="any" value="0" aria-label="时间线横向滚动" hidden>'
-        '<div class="ht-detail" aria-live="polite"></div></div>'
+        '<div class="ht-detail" aria-live="polite"></div>'
     )
-    payload = json.dumps(rows, ensure_ascii=False).replace("<", "\\u003c")
+    if any(row["picture"] for row in rows):
+        html.append(
+            '<dialog class="ht-picture-dialog" aria-label="买卖交易图">'
+            '<form method="dialog"><button type="submit" aria-label="关闭买卖交易图" autofocus>×</button></form>'
+            '<img alt=""></dialog>'
+        )
+    html.append('</div>')
+    payload = json.dumps(rows, ensure_ascii=False, indent=2).replace("<", "\\u003c")
     html.append(f'<script type="application/json" id="holdingTimelineData">{payload}</script>')
     html.append(r'''<script>
 // ai coding: 点击标的更新底部完整配置数据并让收益数值沿用对应线段颜色 2026/11/06: 18:24
@@ -354,6 +406,15 @@ def generate_timeline_html(config):
   const root = document.getElementById('holdingTimeline');
   const rows = JSON.parse(document.getElementById('holdingTimelineData').textContent);
   const detail = root.querySelector('.ht-detail');
+  // ai coding: 允许点击弹窗外侧关闭交易图 2026/12/17: 16:13
+  const pictureDialog = root.querySelector('.ht-picture-dialog');
+  pictureDialog?.addEventListener('click', event => {
+    if (event.target === pictureDialog) pictureDialog.close();
+  });
+  // ai coding: 将年化百分比统一格式化为两位有效数字 2026/12/17: 16:08
+  const annualFormat = new Intl.NumberFormat('zh-CN', {
+    style: 'percent', minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
+  });
   function select(index) {
     const row = rows[index];
     root.querySelectorAll('.ht-row').forEach(button => {
@@ -366,36 +427,57 @@ def generate_timeline_html(config):
     name.textContent = row.name;
     const dates = document.createElement('span');
     dates.textContent = row.interval;
+    // ai coding: 按指定顺序展示八项指标，年化取两位有效数字，未清仓状态在标题显示 2026/12/17: 16:08
     header.append(name, dates);
+    // ai coding: 在交易日期右侧显示缩略图，点击后用原图打开弹窗 2026/12/17: 16:13
+    if (row.picture) {
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'ht-picture-preview';
+      preview.setAttribute('aria-label', '放大' + row.name + '买卖交易图');
+      const image = document.createElement('img');
+      image.alt = '';
+      image.addEventListener('error', () => preview.remove(), { once: true });
+      image.src = row.picture;
+      preview.append(image);
+      preview.addEventListener('click', () => {
+        const fullImage = pictureDialog.querySelector('img');
+        fullImage.alt = row.name + '买卖交易图';
+        fullImage.src = row.picture;
+        pictureDialog.showModal();
+      });
+      header.append(preview);
+    }
+    if (row.open) {
+      const status = document.createElement('span');
+      status.textContent = row.parts.join(' · ');
+      header.append(status);
+    }
     const metrics = document.createElement('div');
     metrics.className = 'ht-metrics';
-    if (row.open) {
-      const years = document.createElement('div');
-      years.className = 'ht-metric';
+    const showMoney = document.body.dataset.moneyVisible === 'true';
+    const profit = row.parts.find(part => part.startsWith('利润'))?.slice(2);
+    const annual = row.annualized == null ? null : annualFormat.format(row.annualized);
+    const values = [
+      ['持有', row.years],
+      ['投入资金', showMoney ? row.extraMetrics['投入资金'] : null],
+      ['利润', showMoney ? profit : null],
+      ['盈亏幅度', row.extraMetrics['盈亏幅度']],
+      ['平均回撤', row.extraMetrics['平均回撤']],
+      ['最大回撤', row.extraMetrics['最大回撤']],
+      ['最大仓位', row.extraMetrics['最大仓位']],
+      ['年化', annual],
+    ];
+    for (const [labelText, valueText] of values) {
+      const metric = document.createElement('div');
+      metric.className = 'ht-metric';
       const label = document.createElement('span');
-      label.textContent = '持有';
+      label.textContent = labelText;
       const value = document.createElement('strong');
-      value.textContent = row.years;
-      years.append(label, value);
-      const status = document.createElement('div');
-      status.className = 'ht-status';
-      status.textContent = row.parts.join(' · ');
-      metrics.append(years, status);
-    } else {
-      row.parts.forEach(part => {
-        const metric = document.createElement('div');
-        metric.className = 'ht-metric';
-        const isProfit = part.startsWith('利润');
-        const isAnnual = part.startsWith('年化');
-        const label = document.createElement('span');
-        label.textContent = isProfit ? '利润' : isAnnual ? '年化' : '持有';
-        const value = document.createElement('strong');
-        // ai coding: 底部利润读数随全局金额开关隐藏百分比年化仍可见 2026/11/07: 14:12
-        value.textContent = isProfit && document.body.dataset.moneyVisible !== 'true' ? '—' : part.replace(/^(利润|年化)/, '');
-        if (isProfit || isAnnual) value.className = 'ht-' + row.tone;
-        metric.append(label, value);
-        metrics.append(metric);
-      });
+      value.textContent = valueText ?? '—';
+      if (valueText != null && ['利润', '盈亏幅度', '年化'].includes(labelText)) value.className = 'ht-' + row.tone;
+      metric.append(label, value);
+      metrics.append(metric);
     }
     detail.append(header, metrics);
   }
