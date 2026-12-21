@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 持仓收益分析报告生成器
-读取 portfolio_snapshots/ 下所有 JSON 快照，生成自包含 HTML 报告。
+读取 portfolio_snapshots/ 下所有 JSON 快照，生成 HTML 报告及按需加载的本地资源。
 
 用法:
   python generate_report.py
@@ -14,9 +14,17 @@ import sys
 # ai coding: 校验归并快照的资产数值排除无效值 2026/11/07: 13:19
 import math
 from datetime import datetime, timedelta, timezone
+# ai coding: 增加静态月份布局、导出内嵌图片编码与资源哈希支持 2026/12/21: 09:37
+from base64 import b64encode
+import calendar
+import re
+from contextlib import contextmanager
+from hashlib import sha256
+from html import escape
+from pathlib import Path
 
-# ai coding: 报告使用配置驱动的原生 HTML 持仓时间线 2026/11/06: 18:24
-from generate_timeline import generate_timeline_html
+# ai coding: 共用时间线的资源发布和限定范围的旧文件清理 2026/12/21: 09:32
+from generate_timeline import PICTURE_NAME, clean_assets, generate_timeline_html, write_asset
 
 
 # ── 数据处理 ──────────────────────────────────────────────
@@ -116,7 +124,8 @@ def calculate_stats(snapshots):
     # 时间序列统计（需要多个快照）
     if len(snapshots) > 1:
         # 资产曲线统一使用"整体"region的current（与图表中的「资产」系列一致）
-        values = [s.get("summary", {}).get("regions", {}).get("整体", {}).get("current", 0) for s in snapshots]
+        # ai coding: 缺失整体市值时沿用区间统计的零值回退 2026/12/21: 09:32
+        values = [overall_current(s) or 0 for s in snapshots]
         drawdowns, max_dd = calculate_drawdown(values)
         stats["max_drawdown"] = max_dd
 
@@ -153,30 +162,14 @@ def calculate_stats(snapshots):
 # ── 格式化工具 ────────────────────────────────────────────
 
 def fmt_wan(val):
+    # ai coding: 静态金额格式与客户端原有一位小数上限对齐 2026/12/21: 09:34
     """格式化为万元"""
     if val is None:
         return "—"
     wan = val / 10000
     if abs(wan) >= 1:
-        return f"{wan:,.1f}万"
+        return f"{wan:,.1f}".rstrip("0").rstrip(".") + "万"
     return f"{val:,.0f}"
-
-
-def fmt_pct(val):
-    if val is None:
-        return "—"
-    return f"{val:+.2f}%"
-
-
-def fmt_color(val, is_pct=False):
-    """返回颜色 class"""
-    if val is None:
-        return ""
-    if val > 0:
-        return "profit"
-    elif val < 0:
-        return "loss"
-    return ""
 
 
 # ── HTML 生成 (Swiss Modernism 2.0) ───────────────────────
@@ -187,15 +180,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>PORTFOLIO</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<!-- ai coding: 折线图迁移到 ECharts（TradingView 风格十字光标交互），饼图/柱状图仍用 Chart.js 2026/11/06: 14:48 -->
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<!-- ai coding: 引入标准哈希库用于金额开关密码校验 2026/11/07: 14:10 -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<link rel="icon" href="data:,">
+<!-- ai coding: 直接使用本机字体和内联组件，避免浏览器隐式请求图标 2026/12/21: 09:36 -->
 <style>
 :root{
   --paper:#fcfbf8;
@@ -218,8 +204,9 @@ html,body{width:100%;overflow-x:hidden;overscroll-behavior-x:none;}
 /* ai coding: 表格和时间线保留内部横向滚动并阻止滚动传递到整页 2026/11/06: 16:41 */
 .table-scroll,.timeline-card{overscroll-behavior-x:contain;max-width:100%;}
 .chart-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+/* ai coding: 原生系统字体直接绘制首屏中英文 2026/12/21: 09:34 */
 body{
-  font-family:'Inter','Noto Sans SC',-apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
   color:var(--ink);
   line-height:1.5;
   font-feature-settings:"tnum" 1;
@@ -233,12 +220,9 @@ body{
 .up{color:var(--profit);}
 .down{color:var(--loss);}
 
-/* ── Masthead ── */
-/* ai coding: 页眉保留无边框留白并删除已移除的 meta 样式 2026/10/09: 16:03 */
-.masthead{padding-bottom:18px;margin-bottom:36px;}
-.masthead .kicker{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);font-weight:700;}
-.masthead h1{font-size:42px;font-weight:800;letter-spacing:-.03em;line-height:1.04;margin-top:8px;}
-.save-btn{border:none;padding:10px 4px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;}
+/* ai coding: 合并页眉与保存按钮的基础规则 2026/12/21: 09:32 */
+.masthead{margin-bottom:28px;}
+.save-btn{border:0;background:transparent;color:var(--ink-2);padding:8px 0;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;}
 
 /* ── Section ── */
 .section{margin-bottom:44px;}
@@ -272,11 +256,9 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .section-download-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .section-download-btn:disabled{cursor:wait;}
 .section-download-btn svg{width:16px;height:16px;display:block;}
-.section-head .note{margin-left:auto;font-size:12px;color:var(--ink-3);letter-spacing:.02em;}
 .section.section-export-mode{max-width:none!important;background:#fff;}
 .section.section-export-mode .section-head{flex-wrap:nowrap;gap:14px;}
 .section.section-export-mode .section-head h2{font-size:21px;}
-.section.section-export-mode .section-head .note{width:auto;margin-left:auto;font-size:12px;}
 .section.section-export-mode .table-scroll{overflow:visible!important;}
 /* ai coding: 时间线导出展开完整横向区域并取消固定姓名避免截断截图 2026/11/07: 13:57 */
 .section.section-export-mode .ht-scroll{overflow:visible!important;}
@@ -285,25 +267,22 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .section.section-export-mode table{width:100%;font-size:13px;}
 .section.section-export-mode thead th{padding:12px 16px;font-size:11px;}
 .section.section-export-mode tbody td{padding:11px 16px;}
-.section.section-export-mode .chart-grid-2{grid-template-columns:1fr 1fr;}
 .section.section-export-mode .chart-card{padding:24px;}
 /* ai coding: 将概览标题旁的更新日期设为浅灰小字 2026/11/26: 21:28 */
 .report-timestamp{font-size:11px;color:#737373;white-space:nowrap;}
-/* ai coding: 保留无边框起止日期输入并隐藏空提示 2026/10/09: 16:03 */
-.date-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;font-size:12px;color:var(--ink-2);}
-.date-filter label{display:flex;align-items:center;gap:6px;}
-.date-filter input{font:inherit;border:0;border-radius:4px;padding:7px 10px;background:#f5f5f5;color:var(--ink);min-width:0;}
-.date-filter input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-.date-filter-status{width:100%;color:var(--loss);}
+/* ai coding: 合并日期筛选、概览和统计的重复规则 2026/12/21: 09:32 */
+.date-filter{display:grid;grid-template-columns:max-content max-content auto;align-items:center;gap:12px;margin-top:20px;}
+.date-filter label{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;color:var(--ink-3);white-space:nowrap;}
+.date-filter input{font:inherit;border:0;color:var(--ink);min-width:0;}
+.date-filter-status{grid-column:1/-1;grid-row:2;width:100%;color:var(--loss);}
 .date-filter-status:empty{display:none;}
-
-/* ── Data strip (overview) ── */
-/* ai coding: 移除概览卡片外框和单元格分隔线 2026/10/09: 15:56 */
-.strip{display:grid;grid-template-columns:repeat(4,1fr);}
-.cell{padding:22px 24px;}
-.cell .num{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:600;}
-.cell .val{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:12px;font-variant-numeric:tabular-nums;line-height:1;}
-.cell .sub{font-size:12px;color:var(--ink-2);margin-top:8px;letter-spacing:.02em;}
+.date-filter .save-btn{grid-column:3;grid-row:1;justify-self:start;white-space:nowrap;}
+.strip,.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 20px;}
+.cell,.stat{min-width:0;}
+.cell .num,.stat .l{font-size:11px;color:var(--ink-3);}
+.cell .val{font-size:28px;font-weight:650;letter-spacing:-.02em;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1.2;}
+.stat .v{font-size:21px;line-height:1.3;margin-top:8px;font-weight:600;overflow-wrap:anywhere;}
+.stat .n{font-size:12px;color:var(--ink-2);line-height:1.5;margin-top:5px;overflow-wrap:anywhere;}
 
 /* ── Chart card ── */
 /* ai coding: 仅移除图表容器边框而不修改图表内部线条 2026/10/09: 15:56 */
@@ -314,14 +293,9 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .section[data-section="position"] > .chart-card,
 .section[data-section="ranking"] > .chart-card,
 .section[data-section="closed"] > .chart-card{width:100%;padding-left:0;padding-right:0;}
-.chart-card .chart-title{font-size:16px;font-weight:700;letter-spacing:-.01em;}
-.chart-card .chart-desc{font-size:12px;color:var(--ink-3);margin:6px 0 14px;letter-spacing:.02em;}
 .chart-canvas-wrap{position:relative;height:440px;}
 /* ai coding: 资产收益收益率图表高度提高为原来的一点五倍 2026/11/06: 15:46 */
 .section[data-section="summary"] .chart-canvas-wrap{height:660px;}
-/* ai coding: 折线图容器保留竖向滚动，横向拖动留给 ECharts 十字光标连续刷选 2026/11/06: 14:48 */
-#chartMaster,#chartDrawdown,#chartPosition{touch-action:pan-y;}
-.chart-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
 /* ai coding: 时间线与全局盈亏颜色共享变量保留单行端点数字和底部信息 2026/11/06: 18:31 */
 .timeline-card{background:var(--paper);overflow:visible;}
 .holding-timeline{--ht-profit:var(--profit);--ht-loss:var(--loss);--ht-neutral:#656565;}
@@ -347,7 +321,6 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .ht-profit{--ht-tone:var(--ht-profit);}
 .ht-loss{--ht-tone:var(--ht-loss);}
 .ht-neutral{--ht-tone:var(--ht-neutral);}
-.ht-asof{color:var(--ink-2);font-size:12px;text-align:right;margin-bottom:16px;}
 .ht-axis{position:relative;height:28px;margin-left:106px;margin-right:20px;color:var(--ink-2);font-size:12px;}
 .ht-axis span{position:absolute;transform:translateX(-50%);}
 .ht-axis span:first-child{transform:none;}
@@ -384,10 +357,6 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 
 /* ── Stats grid ── */
 /* ai coding: 移除统计摘要外框和网格分隔线 2026/10/09: 15:56 */
-.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);}
-.stat{padding:16px 18px;}
-.stat .l{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:600;}
-.stat .v{font-size:20px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
 
 /* ── Table ── */
 /* ai coding: 恢复原表格容器的浅灰细外框 2026/10/09: 16:07 */
@@ -423,10 +392,6 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 #annualReturnsTable{width:100%;}
 #annualReturnsTable th,#annualReturnsTable td{white-space:nowrap!important;overflow-wrap:normal;word-break:normal;}
 @media(max-width:480px){#annualReturnsTable{table-layout:auto;font-size:12px;}#annualReturnsTable th,#annualReturnsTable td{padding-left:4px;padding-right:4px;}#annualReturnsTable tfoot td{padding-left:4px!important;padding-right:4px!important;}}
-
-/* ── Notice ── */
-/* ai coding: 提示信息仅保留浅色背景而不使用左侧边框 2026/10/09: 15:56 */
-.notice{background:#fafafa;padding:12px 16px;font-size:13px;color:var(--ink-2);letter-spacing:.02em;margin-bottom:36px;}
 
 /* ai coding: 盈亏日历应用留白细线布局保留日月与金额收益率独立切换 2026/11/06: 17:30 */
 .cal-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
@@ -464,13 +429,9 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 }
 
 @media (max-width:880px){
-  .strip{grid-template-columns:repeat(2,1fr);}
-  .chart-grid-2{grid-template-columns:1fr;}
-  .stat-grid{grid-template-columns:repeat(2,1fr);}
   .chart-canvas-wrap{height:360px;}
 /* ai coding: 资产收益收益率图表高度提高为原来的一点五倍 2026/11/06: 15:46 */
 .section[data-section="summary"] .chart-canvas-wrap{height:540px;}
-  .masthead h1{font-size:32px;}
 }
 @media (max-width:600px){
   :root{--pad:10px;}
@@ -478,35 +439,20 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   body{padding:3px;max-width:__MOBILE_PAGE_WIDTH__px;}
   /* ai coding: 移动端页眉保持无边框布局 2026/10/09: 15:56 */
   .masthead{padding-bottom:12px;margin-bottom:24px;}
-  .masthead .kicker{font-size:10px;letter-spacing:.14em;}
-  .masthead h1{font-size:24px;}
   /* ai coding: 移动端模块间距统一并收紧标题与图表留白 2026/11/06: 15:44 */
   .section{margin-bottom:24px;}
   .section-head{gap:8px;padding-bottom:8px;margin-bottom:4px;flex-wrap:wrap;}
   .section-head h2{font-size:16px;}
-  .section-head .note{font-size:10px;margin-left:0;width:100%;}
-  /* ai coding: 移动端概览保留三列并移除全部分隔线 2026/10/09: 15:56 */
-  .strip{grid-template-columns:repeat(3,minmax(0,1fr));}
-  .cell{min-width:0;padding:9px 4px;}
-  .cell .num{font-size:8px;letter-spacing:.04em;}
-  .cell .val{font-size:15px;margin-top:6px;white-space:nowrap;}
-  .cell .sub{font-size:8px;letter-spacing:0;overflow-wrap:anywhere;}
+  /* ai coding: 保留移动概览实际生效的字体与内距 2026/12/21: 09:33 */
+  .cell{padding:9px 4px;}
+  .cell .val{font-size:26px;margin-top:6px;white-space:nowrap;}
   .chart-card{padding:14px;}
-  .chart-card .chart-title{font-size:14px;}
   /* ai coding: 移动端两个饼图改为并排两列并保持原始比例 2026/08/30: 08:52 */
-  .chart-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-  .chart-grid-2 .chart-card{padding:10px;}
   /* ai coding: 折线图增加读数区后保持足够绘图区高度 2026/11/06: 15:44 */
   .chart-canvas-wrap{height:270px;}
 /* ai coding: 资产收益收益率图表高度提高为原来的一点五倍 2026/11/06: 15:46 */
 .section[data-section="summary"] .chart-canvas-wrap{height:405px;}
-  .chart-canvas-wrap[style*="380px"],.chart-canvas-wrap[style*="340px"]{height:147px!important;}
-  .chart-canvas-wrap[style*="height:420px"]{height:280px!important;}
   /* ai coding: 移动端统计摘要保留三列并移除全部分隔线 2026/10/09: 15:56 */
-  .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
-  .stat{min-width:0;padding:9px 4px;}
-  .stat .v{font-size:13px;white-space:nowrap;}
-  .stat .l{font-size:8px;letter-spacing:.04em;}
   table{font-size:11px;}
   thead th{padding:8px;font-size:9px;text-align:center;}
   tbody td{padding:8px;text-align:center;}
@@ -518,61 +464,35 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   .table-scroll thead th:nth-child(2){position:sticky;left:0;z-index:2;background:var(--paper);}
   .table-scroll tbody td.name{position:sticky;left:0;z-index:1;background:#fcfbf8}
   .table-scroll tbody tr:hover td.name,.table-scroll tbody tr.summary-row td.name{background:var(--paper);}
-  .notice{font-size:11px;padding:10px 12px;}
 }
 /* ai coding: 三个折线图统一标题读数和绘图区间距各保留十二像素 2026/11/06: 16:40 */
 .section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) .section-head{padding-bottom:0;margin-bottom:0;}
 .section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) > .chart-card{padding-top:12px;}
 
-/* ai coding: 页眉日期操作与概览统计改用简约排版并将长标的名称独立成行 2026/11/06: 16:22 */
-.masthead{margin-bottom:28px;padding-bottom:0;}
-.masthead h1{font-size:34px;font-weight:700;line-height:1.2;margin-top:0;}
-/* ai coding: 起止日期与保存图片固定在同一行错误状态单独占下一行 2026/11/06: 16:39 */
-.date-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;margin-top:20px;}
-.date-filter > label{min-width:0;white-space:nowrap;}
-.date-filter-status{grid-column:1/-1;grid-row:2;}
-.date-filter .save-btn{grid-column:3;grid-row:1;white-space:nowrap;}
-.date-filter label{gap:8px;font-size:12px;color:var(--ink-3);}
-.date-filter input{padding:8px 10px;border-radius:6px;background:#f6f6f6;font-size:13px;}
-.save-btn{background:transparent;color:var(--ink-2);padding:8px 0;margin-left:auto;font-size:12px;}
-.strip,.stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 20px;}
-.cell,.stat{min-width:0;padding:0;}
-.cell .num,.stat .l{font-size:11px;font-weight:400;letter-spacing:0;color:var(--ink-3);}
-.cell .val{font-size:28px;line-height:1.2;margin-top:8px;font-weight:650;}
-.stat .v{font-size:21px;line-height:1.3;margin-top:8px;font-weight:600;white-space:normal;overflow-wrap:anywhere;}
-.stat .n{font-size:12px;color:var(--ink-2);line-height:1.5;margin-top:5px;overflow-wrap:anywhere;}
+/* ai coding: 保留移动端日期控件和概览统计的响应式尺寸 2026/12/21: 09:32 */
 @media(max-width:600px){
-  .masthead h1{font-size:28px;}
-  /* ai coding: 手机端日期标签输入和导出按钮紧凑单行排列避免窄屏换行 2026/11/06: 16:39 */
   .date-filter{gap:6px;margin-top:16px;}
-  .date-filter label{display:flex;flex-direction:row;align-items:center;gap:3px;font-size:10px;}
-  .date-filter input{flex:1;width:0;min-width:0;box-sizing:border-box;min-height:36px;padding:6px 4px;font-size:10px;}
-  .date-filter input::-webkit-calendar-picker-indicator{width:12px;margin:0;padding:0;}
-  .save-btn{justify-self:end;margin-left:0;padding:8px 0;font-size:10px;}
-  .strip,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 24px;}
-  .cell .val{font-size:26px;}
-  .cell .num,.stat .l{font-size:11px;letter-spacing:0;}
+  .date-filter label{gap:3px;font-size:10px;}
+  .save-btn{font-size:10px;}
   .stat .v{font-size:20px;}
+  .strip,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 24px;}
   .section[data-section="overview"],.section[data-section="stats"]{margin-bottom:32px;}
   .section[data-section="overview"] .section-head,.section[data-section="stats"] .section-head{margin-bottom:18px;}
 }
 
 /* ai coding: 日期控件缩窄并用固定格式文本覆盖系统本地化日期显示 2026/11/06: 16:42 */
-.date-filter{grid-template-columns:max-content max-content auto;}
 .date-input-shell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:108px;height:36px;background:#f6f6f6;border-radius:6px;flex:none;font-size:12px;font-variant-numeric:tabular-nums;}
 .date-filter .date-input-shell input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;cursor:pointer;}
 .date-input-shell:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
-.date-filter .save-btn{justify-self:start;margin-left:0;}
 @media(max-width:600px){.date-input-shell{width:86px;font-size:10px;}}
 
 /* ai coding: 市场分组比例条和标的列表响应手机尺寸并支持选中关联色段 2026/11/06: 17:09 */
 
 #portfolioAllocation{--ink:light-dark(#202a2d,#e8eff1);--muted:light-dark(#7e898d,#a1afb6);background:var(--paper);color:var(--ink);padding:12px 0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;box-sizing:border-box;}
-#portfolioAllocation .heading{display:flex;align-items:baseline;gap:12px;margin-bottom:30px;}#portfolioAllocation .heading span{color:light-dark(#d7494f,#ec888e);font-size:13px;}#portfolioAllocation h2{font-size:20px;font-weight:500;margin:0;}
 #portfolioAllocation .market-labels,#portfolioAllocation .bar{display:flex;gap:5px;}#portfolioAllocation .market-label{min-width:0;font-size:12px;line-height:1.5;margin-bottom:10px;}#portfolioAllocation .market-label span{display:block;color:var(--muted);font-variant-numeric:tabular-nums;}
 #portfolioAllocation .bar{height:32px;margin-bottom:28px;}#portfolioAllocation .market-segments{display:flex;min-width:0;}#portfolioAllocation .segment{min-width:0;box-sizing:border-box;border-right:1px solid var(--paper);transition:opacity .18s;}#portfolioAllocation .segment:last-child{border-right:0;}#portfolioAllocation .segment.active{box-shadow:inset 0 0 0 2px var(--ink);}#portfolioAllocation .segment.dim{opacity:.4;}
 #portfolioAllocation .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;}#portfolioAllocation .market-list{display:grid;align-content:start;gap:2px;}#portfolioAllocation .entry{width:100%;display:grid;grid-template-columns:8px minmax(0,1fr) 54px;align-items:center;gap:10px;min-height:44px;padding:4px 0;background:transparent;border:0;text-align:left;font:12px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);box-sizing:border-box;}#portfolioAllocation .swatch{width:8px;height:8px;border-radius:1px;}#portfolioAllocation .name{line-height:1.5;overflow-wrap:anywhere;}#portfolioAllocation .pct{text-align:right;font-variant-numeric:tabular-nums;}#portfolioAllocation .entry[aria-pressed=true] .name{text-decoration:underline;text-underline-offset:5px;}#portfolioAllocation .market-list-head{font-size:11px;color:var(--muted);margin-bottom:6px;}
-@media(max-width:460px){#portfolioAllocation{padding:8px 0;}#portfolioAllocation .heading{margin-bottom:24px;}#portfolioAllocation .bar{height:28px;}#portfolioAllocation .legend{grid-template-columns:minmax(0,1fr);gap:20px;}#portfolioAllocation h2{font-size:18px;}}
+@media(max-width:460px){#portfolioAllocation{padding:8px 0;}#portfolioAllocation .bar{height:28px;}#portfolioAllocation .legend{grid-template-columns:minmax(0,1fr);gap:20px;}}
 @media(prefers-reduced-motion:reduce){#portfolioAllocation .segment{transition:none;}}
 
 /* ai coding: 增加白底柔影和暖灰卡片主题且横向不加内边距避免重复组件边距 2026/11/06: 19:16 */
@@ -585,6 +505,48 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   #page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section{padding-top:18px;padding-bottom:18px;}
   #page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section > .section-head{margin-left:12px;margin-right:12px;}
 }
+/* ai coding: 为原生折线和横向排行设置布局，按金额状态切换已预渲染内容 2026/12/21: 09:34 */
+#page>.section{margin-inline:var(--section-out,0px);width:calc(100% - 2 * var(--section-out,0px))}
+#page>.section>:not(.section-head){margin-inline:var(--section-in,0px);width:calc(100% - 2 * var(--section-in,0px))}
+body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}
+.line-host{height:100%;display:grid;grid-template:"reading legend" minmax(24px,auto) "plot plot" 1fr / 1fr auto;}
+.line-reading{grid-area:reading;align-self:center;font-size:11px;font-variant-numeric:tabular-nums;}
+.line-legend{grid-area:legend;display:flex;align-items:center;justify-content:flex-end;gap:4px;}
+.line-legend button{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:4px 6px;cursor:pointer;}
+.line-legend button::before{content:"";width:14px;height:2px;background:var(--line);}
+.line-legend button[aria-pressed="false"]{opacity:.48;}
+.line-plot{grid-area:plot;position:relative;min-width:0;min-height:0;touch-action:pan-y;cursor:crosshair;}
+.line-plot canvas,.line-plot svg{display:block;width:100%;height:100%;}
+.line-plot svg{height:calc(100% - 24px);}
+.line-dates{position:absolute;bottom:15px;inset-inline:0;display:flex;justify-content:space-between;font-size:10px;color:var(--ink-2);}
+.rank-row,.closed-row{display:grid;align-items:center;grid-template-columns:minmax(96px,172px) minmax(0,1fr) minmax(62px,96px);min-height:44px;font-size:12px;gap:8px;}
+.rank-row>span:last-child,.closed-row>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;}
+.rank-row>span:first-child,.closed-row>span:first-child{color:var(--ink-2);overflow-wrap:anywhere;}
+.rank-plot{height:100%;position:relative;background:linear-gradient(var(--rule),var(--rule)) center/1px 100% no-repeat;}
+.rank-line,.closed-bar{position:absolute;inset:50% auto auto 0;color:var(--ink-3);}
+.rank-line::before,.rank-line::after,.closed-bar::before{position:absolute;content:"";background:currentColor;transform:translateY(-50%);}
+.rank-line,.closed-bar{right:0;}
+.rank-line.up,.closed-row.up .closed-bar{color:var(--profit);}
+.rank-line.down,.closed-row.down .closed-bar{color:var(--loss);}
+.rank-line::before,.closed-bar::before{left:var(--left);width:var(--span);height:1.5px;}
+.rank-line::after{left:var(--end);width:7px;height:7px;border-radius:50%;transform:translate(-50%,-50%);}
+.closed-bar::before{height:12px;}
+.rank-axis{color:var(--ink-2);font-size:10px;padding-top:8px;}
+.rank-axis>div{display:grid;grid-template-columns:1fr auto 1fr;}
+.rank-axis>div span:nth-child(3){text-align:right;}
+.rank-axis>div span:last-child{grid-column:1/-1;text-align:center;margin-top:5px;}
+#annualReturnsTable tfoot td{padding:8px;text-align:center;font-weight:700;}
+#annualReturnsTable tfoot td:first-child{padding:11px 16px;text-align:left;}
+#annualReturnsTable :is(tbody,tfoot) td:last-child,#annualReturnsTable tbody .up,#annualReturnsTable tbody .down{font-weight:600;}
+#annualReturnsTable th:first-child,#annualReturnsTable tbody td:first-child{text-align:left;}
+@media(max-width:600px){
+  .line-host{grid-template:"reading" 24px "plot" 1fr "legend" auto / 1fr;}
+  .line-reading{font-size:clamp(8px,2.5vw,11px);}
+  .line-legend{justify-content:center;}
+  .line-legend button{padding-block:6px;}
+  .rank-row,.closed-row{grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(52px,20%);}
+}
+__COMPONENT_STYLES__
 </style>
 </head>
 <body>
@@ -593,21 +555,24 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 
 <!-- ai coding: 生成时写入主题避免首屏样式切换闪动 2026/11/06: 19:16 -->
 <div id="page" data-theme="__PAGE_THEME__">
-<!-- ai coding: 日期栏关闭时同时隐藏空页眉防止二十八像素下边距产生顶部留白 2026/11/06: 19:04 -->
-<div class="masthead" __DATE_FILTER_VISIBILITY__>
+<!-- ai coding: 日期栏关闭时在编译模板阶段移除整个页眉 2026/12/21: 09:36 -->
+<!-- date-filter -->
+<div class="masthead">
   <!-- ai coding: 删除页眉重复英文标题只保留报告名称 2026/11/06: 16:22 -->
   <!-- ai coding: 日期选择叠加固定年月日文本保留系统日期选择器 2026/11/06: 16:42 -->
-  <!-- ai coding: 日期栏在生成 HTML 时即按配置隐藏避免刷新首帧闪现 2026/11/06: 18:48 -->
-  <div class="date-filter" __DATE_FILTER_VISIBILITY__>
-    <label>开始 <span class="date-input-shell"><span id="dateStartDisplay" aria-hidden="true"></span><input id="dateStart" type="date" required></span></label>
-    <label>结束 <span class="date-input-shell"><span id="dateEndDisplay" aria-hidden="true"></span><input id="dateEnd" type="date" required></span></label>
+  <!-- ai coding: 生成期写入日期上下限并按配置移除整栏 2026/12/21: 09:32 -->
+  <div class="date-filter">
+    <label>开始 <span class="date-input-shell"><span id="dateStartDisplay" aria-hidden="true">__DATE_START__</span><input id="dateStart" type="date" value="__DATE_START__" max="__DATE_END__" required></span></label>
+    <label>结束 <span class="date-input-shell"><span id="dateEndDisplay" aria-hidden="true">__DATE_END__</span><input id="dateEnd" type="date" value="__DATE_END__" max="__DATE_END__" required></span></label>
     <span class="date-filter-status" id="dateFilterStatus" role="status" aria-live="polite"></span>
-  <button class="save-btn" onclick="saveAsImage()">保存图片</button>
+  <button type="button" class="save-btn">保存图片</button>
   </div>
 </div>
+<!-- /date-filter -->
 
-<!-- ai coding: 精简章节文案并删除全部英文副标题 2026/08/30: 08:53 -->
-<!-- 01 Overview -->
+<!-- ai coding: 以模板标记界定章节，按配置直接生成最终顺序 2026/12/21: 09:36 -->
+<!-- sections -->
+<!-- section:overview -->
 <div class="section" data-section="overview">
   <div class="section-head">
     <span class="idx">01</span>
@@ -622,10 +587,11 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
       <nav class="page-toc-list" id="pageTocList" aria-label="页面目录" hidden></nav>
     </div>
   </div>
-  <div class="strip" id="strip"></div>
+  <!-- ai coding: 首屏直接输出默认金额遮罩的概览读数 2026/12/21: 09:32 -->
+  <div class="strip" id="strip">__OVERVIEW__</div>
 </div>
 
-<!-- 02 综合走势 -->
+<!-- section:summary -->
 <div class="section" data-section="summary">
   <div class="section-head">
     <span class="idx">02</span>
@@ -634,13 +600,13 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   </div>
   <div class="chart-card">
     <div class="chart-canvas-wrap">
-      <!-- ai coding: 折线图容器由 canvas 换成 div 以承载 ECharts 实例 2026/11/06: 14:48 -->
-      <div id="chartMaster" class="echarts-host" style="width:100%;height:100%;"></div>
+      <!-- ai coding: 在原生折线容器上预绘静态走势图 2026/12/21: 09:32 -->
+      <div id="chartMaster" class="line-host">__SUMMARY_PREVIEW__</div>
     </div>
   </div>
 </div>
 
-<!-- 03 回撤分析 -->
+<!-- section:drawdown -->
 <div class="section" data-section="drawdown">
   <div class="section-head">
     <span class="idx">03</span>
@@ -648,12 +614,13 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   </div>
   <div class="chart-card">
     <div class="chart-canvas-wrap">
-      <div id="chartDrawdown" class="echarts-host" style="width:100%;height:100%;"></div>
+      <!-- ai coding: 预绘回撤原生折线 2026/12/21: 09:32 -->
+      <div id="chartDrawdown" class="line-host">__DRAWDOWN_PREVIEW__</div>
     </div>
   </div>
 </div>
 
-<!-- 04 仓位率 -->
+<!-- section:position -->
 <div class="section" data-section="position">
   <div class="section-head">
     <span class="idx">04</span>
@@ -661,46 +628,43 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   </div>
   <div class="chart-card">
     <div class="chart-canvas-wrap">
-      <div id="chartPosition" class="echarts-host" style="width:100%;height:100%;"></div>
+      <!-- ai coding: 预绘仓位率原生折线 2026/12/21: 09:32 -->
+      <div id="chartPosition" class="line-host">__POSITION_PREVIEW__</div>
     </div>
   </div>
 </div>
 
-<!-- 05 结构分布 -->
+<!-- section:allocation -->
 <div class="section" data-section="allocation">
   <div class="section-head">
     <span class="idx">05</span>
     <h2>结构分布</h2>
   </div>
-  <!-- ai coding: 仓位市场圆环合并为单条市场分组比例图与标的列表 2026/11/06: 17:09 -->
-  <div id="portfolioAllocation" class="allocation-strip"></div>
+  <!-- ai coding: 在构建期生成市场分组与沿用稳定配色的标的列表 2026/12/21: 09:32 -->
+  <div id="portfolioAllocation" class="allocation-strip">__ALLOCATION__</div>
 </div>
 
-<!-- 06 Ranking -->
+<!-- section:ranking -->
 <div class="section" data-section="ranking">
   <div class="section-head">
     <span class="idx">06</span>
     <h2>持仓收益排行</h2>
   </div>
-    <div class="chart-card">
-      <!-- ai coding: 删除收益排行重复说明文字直接展示图表 2026/11/06: 15:55 -->
-      <div class="chart-canvas-wrap" style="height:220px;">
-        <!-- ai coding: 收益排行容器由 canvas 换成 div 以承载 ECharts 实例 2026/11/06: 15:17 -->
-        <div id="chartRanking" class="echarts-host" style="width:100%;height:100%;"></div>
-      </div>
-    </div>
+  <!-- ai coding: 排行使用静态 HTML 细线与圆点，金额可随账户开关显示 2026/12/21: 09:32 -->
+  <div class="chart-card" id="chartRanking">__RANKING__</div>
 </div>
 
-<!-- 07 Statistics -->
+<!-- section:stats -->
 <div class="section" data-section="stats">
   <div class="section-head">
     <span class="idx">07</span>
     <h2>统计摘要</h2>
   </div>
-  <div class="stat-grid" id="statsGrid"></div>
+  <!-- ai coding: 构建期渲染启用的统计摘要 2026/12/21: 09:32 -->
+  <div class="stat-grid" id="statsGrid">__STATS_GRID__</div>
 </div>
 
-<!-- 08 Holdings detail -->
+<!-- section:holdings -->
 <div class="section" data-section="holdings">
   <div class="section-head">
     <span class="idx">08</span>
@@ -723,12 +687,13 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
             <th>仓位</th>
           </tr>
         </thead>
-        <tbody id="holdingsBody"></tbody>
+        <!-- ai coding: 构建期写入持仓与现金行 2026/12/21: 09:32 -->
+        <tbody id="holdingsBody">__HOLDINGS__</tbody>
       </table>
     </div>
   </div>
 </div>
-<!-- 09 Timeline -->
+<!-- section:timeline -->
 <div class="section" data-section="timeline">
   <div class="section-head">
     <span class="idx">09</span>
@@ -739,87 +704,152 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   <div class="timeline-card">__TIMELINE_HTML__</div>
 </div>
 
-<!-- 10 P&L Calendar -->
+<!-- section:calendar -->
 <div class="section" data-section="calendar">
   <div class="section-head">
     <span class="idx">10</span>
     <h2>盈亏日历</h2>
   </div>
-  <!-- ai coding: 视图和指标分别切换仅保留日月日历并添加双读数日期详情 2026/11/06: 17:30 -->
+  <!-- ai coding: 首帧输出收益率遮罩态和当前月历，交互按需切换 2026/12/21: 09:32 -->
   <div class="cal-controls">
     <div class="cal-toggles" role="group" aria-label="日月视图">
       <button type="button" class="cal-btn active" data-view="day" aria-pressed="true">日</button>
       <button type="button" class="cal-btn" data-view="month" aria-pressed="false">月</button>
     </div>
     <div class="cal-toggles" role="group" aria-label="盈亏指标">
-      <button type="button" class="cal-metric-btn active" data-metric="amt" aria-pressed="true">盈亏金额</button>
-      <button type="button" class="cal-metric-btn" data-metric="pct" aria-pressed="false">收益率</button>
+      <button type="button" class="cal-metric-btn" data-metric="amt" aria-pressed="false">盈亏金额</button>
+      <button type="button" class="cal-metric-btn active" data-metric="pct" aria-pressed="true">收益率</button>
     </div>
   </div>
   <div class="cal-nav">
     <button type="button" class="cal-nav-btn" id="calPrev" aria-label="上一期">‹</button>
-    <span class="cal-title" id="calTitle"></span>
+    <span class="cal-title" id="calTitle">__CALENDAR_TITLE__</span>
     <button type="button" class="cal-nav-btn" id="calNext" aria-label="下一期">›</button>
   </div>
-  <div class="cal-grid" id="calGrid"></div>
-  <div class="cal-detail" id="calDetail" aria-live="polite"></div>
+  <div class="cal-grid day" id="calGrid">__CALENDAR_GRID__</div>
+  <div class="cal-detail" id="calDetail" aria-live="polite">__CALENDAR_DETAIL__</div>
 </div>
 
-<!-- 11 清仓盈亏 -->
-<div class="section" data-section="closed">
+<!-- section:closed -->
+<!-- ai coding: 清仓展示使用本地横条并按金额状态切换收益率 2026/12/21: 09:32 -->
+<div class="section" data-section="closed"__CLOSED_HIDDEN__>
   <div class="section-head">
     <span class="idx">11</span>
     <h2>清仓盈亏</h2>
-    <span class="note">已卖出标的的盈亏</span>
   </div>
-  <div class="chart-card">
-    <div class="chart-title">清仓标的收益（万）</div>
-    <div class="chart-desc">红涨绿跌，按最近一次快照的盈亏估算</div>
-    <div class="chart-canvas-wrap" style="min-height:360px;">
-      <canvas id="chartClosed"></canvas>
-    </div>
-  </div>
+  <div class="chart-card" id="chartClosed">__CLOSED_ROWS__</div>
 </div>
 
-<!-- 12 年化收益率 -->
+<!-- section:annual_returns -->
 <div class="section" data-section="annual_returns">
   <div class="section-head">
     <span class="idx">12</span>
     <h2>年化收益率</h2>
   </div>
   <div class="chart-card">
-    <!-- ai coding: 年化表格增加独立横向滚动容器防止不换行内容撑宽页面 2026/11/06: 20:01 -->
+    <!-- ai coding: 直接渲染年化、累计净值和基准对比并保留横向滚动 2026/12/21: 09:32 -->
     <div class="table-scroll">
     <table class="holdings-table" id="annualReturnsTable">
       <thead>
         <tr>
           <th style="text-align:left">年份</th>
           <th style="text-align:center">累计净值</th>
-          <th style="text-align:center">收益率</th>
+          <th style="text-align:center">收益率</th>__ANNUAL_HEAD__
         </tr>
       </thead>
-      <tbody id="annualReturnsBody"></tbody>
-      <tfoot id="annualReturnsFoot"></tfoot>
+      <tbody id="annualReturnsBody">__ANNUAL_BODY__</tbody>
+      <tfoot id="annualReturnsFoot">__ANNUAL_FOOT__</tfoot>
     </table>
     </div>
   </div>
 </div>
+<!-- /sections -->
 </div>
 <script>
 const rawData = __DATA__;
-const stats = __STATS__;
 const pageConfig = __CONFIG__;
+// ai coding: 同源资源兼容部署网关和本地报告路径 2026/12/21: 09:32
+function portfolioAssetUrl(path) {
+  const page = new URL(location.href);
+  const prefix = page.pathname.endsWith('/report.html') ? './public/' : './';
+  const asset = new URL(prefix + path, page);
+  const sharecode = page.searchParams.get('sharecode');
+  if (sharecode) asset.searchParams.set('sharecode', sharecode);
+  return asset.href;
+}
+
+// ai coding: 在本地计算金额密码的 SHA-256 和上海日期的单块 MD5 2026/12/21: 09:32
+function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const padded = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
+  padded.set(bytes);
+  padded[bytes.length] = 128;
+  const view = new DataView(padded.buffer);
+  view.setBigUint64(padded.length - 8, BigInt(bytes.length) * 8n);
+  const state = new Int32Array(8);
+  const constants = new Int32Array(64);
+  for (let i = 0, prime = 2; i < 64; prime++) {
+    let divisor = 2;
+    while (divisor * divisor <= prime && prime % divisor) divisor++;
+    if (divisor * divisor <= prime) continue;
+    if (i < 8) state[i] = Math.sqrt(prime) * 2 ** 32;
+    constants[i++] = Math.cbrt(prime) * 2 ** 32;
+  }
+  const rotr = (value, bits) => value >>> bits | value << (32 - bits);
+  const words = new Int32Array(64);
+  for (let offset = 0; offset < padded.length; offset += 64) {
+    for (let i = 0; i < 16; i++) words[i] = view.getInt32(offset + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = words[i - 15], y = words[i - 2];
+      words[i] = words[i - 16] + (rotr(x, 7) ^ rotr(x, 18) ^ x >>> 3)
+        + words[i - 7] + (rotr(y, 17) ^ rotr(y, 19) ^ y >>> 10);
+    }
+    let [a, b, c, d, e, f, g, h] = state;
+    for (let i = 0; i < 64; i++) {
+      const t1 = h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + (e & f ^ ~e & g) + constants[i] + words[i];
+      const t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + (a & b ^ a & c ^ b & c);
+      h = g; g = f; f = e; e = (d + t1) | 0;
+      d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((word, i) => { state[i] += word; });
+  }
+  return Array.from(state, word => (word >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+function md5Day(asciiDate) {
+  const words = new Int32Array(16);
+  for (let i = 0; i < asciiDate.length; i++) words[i >> 2] |= asciiDate.charCodeAt(i) << (i % 4 * 8);
+  words[asciiDate.length >> 2] |= 128 << (asciiDate.length % 4 * 8);
+  words[14] = asciiDate.length * 8;
+  const initial = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+  const shifts = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  let [a, b, c, d] = initial;
+  for (let i = 0; i < 64; i++) {
+    let mix, word;
+    if (i < 16) { mix = b & c | ~b & d; word = i; }
+    else if (i < 32) { mix = d & b | ~d & c; word = (5 * i + 1) % 16; }
+    else if (i < 48) { mix = b ^ c ^ d; word = (3 * i + 5) % 16; }
+    else { mix = c ^ (b | ~d); word = 7 * i % 16; }
+    const value = a + mix + Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) + words[word];
+    const shift = shifts[(i >> 4) * 4 + i % 4];
+    a = d; d = c; c = b; b = (b + (value << shift | value >>> (32 - shift))) | 0;
+  }
+  return [a, b, c, d].map((word, i) => {
+    const value = word + initial[i];
+    return [0, 8, 16, 24].map(shift => ((value >>> shift) & 255).toString(16).padStart(2, '0')).join('');
+  }).join('');
+}
 // ai coding: 金额默认关闭永久授权持久保存开关状态临时授权按上海日期过期 2026/11/07: 14:10
 const moneyStorageKey = 'portfolio-money-access-v1';
 const moneyDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 let moneyAccess = {};
 try { moneyAccess = JSON.parse(localStorage.getItem(moneyStorageKey) || '{}') || {}; } catch {}
-// ai coding: URL参数与密码输入复用校验有效key在首次渲染前直接解锁并保存授权 2026/11/07: 14:23
+// ai coding: URL 和密码表单复用本地哈希校验，保留永久与按日授权 2026/12/21: 09:32
 function verifyMoneyKey(key) {
-  if (typeof key !== 'string' || typeof CryptoJS === 'undefined') return null;
-  if (CryptoJS.SHA256(key).toString() === 'd8716d587c9be371a239ec5191a5b5b9cc04ef962d68601465ff304d3e8b9839') return { kind: 'permanent', visible: true };
+  if (typeof key !== 'string' || !key.length) return null;
+  if (sha256(key) === 'd8716d587c9be371a239ec5191a5b5b9cc04ef962d68601465ff304d3e8b9839') return { kind: 'permanent', visible: true };
   const day = moneyDay();
-  if (key.trim().toLowerCase() === CryptoJS.MD5(day.replaceAll('-', '.') + 'Z').toString()) return { kind: 'daily', date: day, visible: true };
+  if (key.trim().toLowerCase() === md5Day(day.replaceAll('-', '.') + 'Z')) return { kind: 'daily', date: day, visible: true };
   return null;
 }
 const urlMoneyAccess = verifyMoneyKey(new URLSearchParams(location.search).get('key'));
@@ -834,37 +864,40 @@ const moneyToggle = document.getElementById('moneyToggle');
 function saveMoneyAccess() { try { localStorage.setItem(moneyStorageKey, JSON.stringify(moneyAccess)); } catch {} }
 function syncMoneyToggle() {
   document.body.dataset.moneyVisible = String(moneyVisible);
-  moneyToggle.setAttribute('aria-pressed', String(moneyVisible));
-  moneyToggle.setAttribute('aria-label', moneyVisible ? '隐藏金额' : '显示金额');
-  document.getElementById('moneyEyeSlash').style.display = moneyVisible ? 'none' : '';
+  moneyToggle?.setAttribute('aria-pressed', String(moneyVisible));
+  moneyToggle?.setAttribute('aria-label', moneyVisible ? '隐藏金额' : '显示金额');
+  const slash = document.getElementById('moneyEyeSlash');
+  if (slash) slash.style.display = moneyVisible ? 'none' : '';
 }
+// ai coding: 只在金额状态变化时刷新视图，避免时间线初始化后重绘 2026/12/21: 09:32
 function changeMoneyVisibility(visible) {
+  const changed = moneyVisible !== visible;
   moneyVisible = visible;
   moneyAccess.visible = visible;
   saveMoneyAccess(); syncMoneyToggle();
-  applyDateRange();
-  document.dispatchEvent(new Event('moneyvisibilitychange'));
+  if (changed) {
+    refreshVisibility();
+    document.dispatchEvent(new Event('moneyvisibilitychange'));
+  }
 }
 syncMoneyToggle();
-document.dispatchEvent(new Event('moneyvisibilitychange'));
 // ai coding: 永久密码持久授权每日密码按上海日期加Z的完整三十二位MD5仅授权当天 2026/11/07: 14:16
 const moneyDialog = document.getElementById('moneyDialog');
 const moneyPassword = document.getElementById('moneyPassword');
-moneyToggle.addEventListener('click', () => {
+moneyToggle?.addEventListener('click', () => {
   if (moneyVisible) { changeMoneyVisibility(false); return; }
   if (validMoneyAccess()) { changeMoneyVisibility(true); return; }
   moneyPassword.value = ''; moneyPassword.setCustomValidity('');
   moneyDialog.showModal(); moneyPassword.focus();
 });
-moneyPassword.addEventListener('input', () => moneyPassword.setCustomValidity(''));
+moneyPassword?.addEventListener('input', () => moneyPassword.setCustomValidity(''));
 // ai coding: 取消关闭密码窗口并清空输入不改变金额可见状态 2026/11/07: 14:20
-document.getElementById('moneyCancel').addEventListener('click', () => {
+document.getElementById('moneyCancel')?.addEventListener('click', () => {
   moneyDialog.close(); moneyPassword.value = ''; moneyPassword.setCustomValidity(''); moneyToggle.focus();
 });
 // ai coding: 密码窗口使用与URL相同校验规则避免两种入口授权口径不同 2026/11/07: 14:23
-document.getElementById('moneyForm').addEventListener('submit', event => {
+document.getElementById('moneyForm')?.addEventListener('submit', event => {
   event.preventDefault();
-  if (typeof CryptoJS === 'undefined') { moneyPassword.setCustomValidity('校验服务未加载，请刷新页面'); moneyPassword.reportValidity(); return; }
   const access = verifyMoneyKey(moneyPassword.value);
   if (!access) { moneyPassword.setCustomValidity('密码不正确'); moneyPassword.reportValidity(); return; }
   moneyAccess = access;
@@ -887,16 +920,16 @@ window.addEventListener('focus', expireMoneyAccess);
 const pageTocToggle = document.getElementById('pageTocToggle');
 const pageTocList = document.getElementById('pageTocList');
 function closePageToc() {
+  if (!pageTocList) return;
   pageTocList.hidden = true;
   pageTocToggle.setAttribute('aria-expanded', 'false');
 }
-pageTocToggle.addEventListener('click', () => {
+pageTocToggle?.addEventListener('click', () => {
   if (!pageTocList.hidden) { closePageToc(); return; }
   pageTocList.replaceChildren();
   document.querySelectorAll('#page > .section[data-section]').forEach(section => {
     const title = section.querySelector('.section-head h2');
-    if (!title || !section.getClientRects().length) return;
-    if (!section.id) section.id = 'section-' + section.dataset.section;
+    if (!title || section.hidden) return;
     const link = document.createElement('a');
     link.href = '#' + section.id;
     link.textContent = title.textContent.trim();
@@ -914,860 +947,667 @@ document.addEventListener('click', event => {
   if (!event.target.closest('.page-toc')) closePageToc();
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !pageTocList.hidden) { closePageToc(); pageTocToggle.focus(); }
+  if (event.key === 'Escape' && pageTocList && !pageTocList.hidden) { closePageToc(); pageTocToggle.focus(); }
 });
-// ai coding: 按配置归一化模块内外边距比例无效值回退四比六并保留标题独立间距 2026/11/06: 19:19
-const componentMargin = name => {
-  const value = pageConfig.component_margins?.[name];
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
-};
-const componentInnerRatio = (() => {
-  const { inner, outer } = pageConfig.component_margin_ratio || {};
-  if (![inner, outer].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0) || Math.max(inner, outer) === 0) return 0.4;
-  const scale = Math.max(inner, outer);
-  return (inner / scale) / (inner / scale + outer / scale);
-})();
-function applyComponentMargin(section) {
-  const name = section.dataset.section;
-  const margin = componentMargin(name);
-  const innerMargin = margin * componentInnerRatio;
-  const outerMargin = margin * (1 - componentInnerRatio);
-  section.style.marginInline = outerMargin + 'px';
-  section.style.width = 'calc(100% - ' + outerMargin * 2 + 'px)';
-  Array.from(section.children).forEach(content => {
-    if (content.classList.contains('section-head') || content.tagName === 'SCRIPT') return;
-    content.style.marginInline = innerMargin + 'px';
-    content.style.width = 'calc(100% - ' + innerMargin * 2 + 'px)';
-  });
-}
-document.querySelectorAll('.section[data-section]').forEach(applyComponentMargin);
-// ai coding: 动态新增清仓组件也只调整内容边距保持标题对齐 2026/11/06: 18:59
-new MutationObserver(records => {
-  records.forEach(record => record.addedNodes.forEach(node => {
-    if (node.nodeType === 1 && node.matches('.section[data-section]')) applyComponentMargin(node);
-  }));
-}).observe(document.getElementById('page'), { childList: true });
-// ai coding: 移除更新时间的下拉手势，仅为日期筛选栏应用独立边距和显示配置 2026/11/26: 21:28
-const dateFilterElement = document.querySelector('.date-filter');
-if (dateFilterElement) {
-  const margin = componentMargin('date_filter');
-  dateFilterElement.style.marginInline = margin + 'px';
-  dateFilterElement.style.width = 'calc(100% - ' + margin * 2 + 'px)';
-  const display = pageConfig.date_filter === false ? 'none' : '';
-  dateFilterElement.style.display = display;
-  const masthead = dateFilterElement.closest('.masthead');
-  if (masthead) masthead.style.display = display;
-}
-
-// ai coding: 保留所有快照供日期筛选并共享当前区间末日供图片导出 2026/10/09: 15:56
-const allSnapshots = rawData.snapshots || [];
-let latest = allSnapshots[allSnapshots.length - 1] || {};
-
-// ── Swiss palette ──
-const INK   = '#111111';
-const RED   = '#e4002b';
-const RULE  = '#e4e4e4';
-const INK2  = '#5b5b5b';
-const INK3  = '#9a9a9a';
-// ai coding: 图表盈亏颜色读取页面全局变量避免各图使用不同红绿色 2026/11/06: 18:31
-const PROFIT = getComputedStyle(document.documentElement).getPropertyValue('--profit').trim();
-const LOSS = getComputedStyle(document.documentElement).getPropertyValue('--loss').trim();
-// 仓位率三档灰阶
-const POS_INK = '#374151';
-const POS_MID = '#9ca3af';
-const POS_LT  = '#d1d5db';
-
-// ai coding: 金额关闭时所有通用金额格式化输出遮罩百分比格式保持可见 2026/11/07: 14:10
-const fmtWan = v => !moneyVisible ? '—' : v == null ? '—' : (Math.abs(v/10000) >= 1 ? (v/10000).toLocaleString('zh-CN',{maximumFractionDigits:1}) + '万' : v.toLocaleString('zh-CN',{maximumFractionDigits:0}));
+// ai coding: 维护当前快照区间，并将金额状态同步到交互模块 2026/12/21: 09:32
+const data = rawData.columns;
+let rangeFirst = rawData.first;
+let rangeLast = rawData.last;
+let latestDate = data.d[rangeLast];
+const PROFIT = '#9f2d36';
+const LOSS = '#236449';
+const INK = '#111111';
 const fmtPct = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
 const colorClass = v => v == null ? '' : (v > 0 ? 'up' : v < 0 ? 'down' : '');
-const FONT = "'Inter','Noto Sans SC',sans-serif";
-// ai coding: 移动端断点控制 Y 轴刻度数字显隐与折线线宽；Y 轴标题三端统一去掉（刻度带 % 后缀足以区分，且标题与图例互相遮挡） 2026/11/06: 15:26
-const isMobileView = window.innerWidth <= 600;
-const hideYAxisLabel = isMobileView;
-// ai coding: 资产收益收益率分别固定使用页面石墨灰深红深绿不随正负变色 2026/11/06: 19:23
-const C_ASSET = INK2;
-const C_PNL = PROFIT;
-const C_ROI = LOSS;
-// ai coding: 三张折线图全部沿用仓位率的线宽手机一点三桌面二像素 2026/11/06: 18:43
-const LW_MAIN = isMobileView ? 1.3 : 2;
-// ai coding: 日期刻度改由 ECharts axisLabel.hideOverlap 自动抽稀，原 Chart.js ticks 配置移除 2026/11/06: 14:48
 
-// ai coding: 按所选快照重新计算持仓极值、最大回撤和日收益统计 2026/10/09: 15:58
-function calculateRangeStats(snapshots){
-  const current = snapshots[snapshots.length - 1] || {};
-  const currentHoldings = current.holdings || [];
-  const result = { holdings_count: currentHoldings.length };
-  ['roi', 'pnl'].forEach(metric => {
-    const values = currentHoldings.filter(holding => holding[metric] != null);
-    if (!values.length) return;
-    const highest = values.reduce((best, holding) => holding[metric] > best[metric] ? holding : best);
-    const lowest = values.reduce((worst, holding) => holding[metric] < worst[metric] ? holding : worst);
-    result['max_' + metric] = highest[metric];
-    result['max_' + metric + '_name'] = highest.name;
-    result['min_' + metric] = lowest[metric];
-    result['min_' + metric + '_name'] = lowest.name;
+function refreshVisibility() {
+  lineCharts.forEach(chart => chart.refresh());
+  if (updateCalendar) updateCalendar('money');
+}
+
+// @section allocation
+// ai coding: 通过事件委托保持静态结构分布和切换日期后的色段联动 2026/12/21: 09:32
+document.getElementById('portfolioAllocation')?.addEventListener('click', event => {
+  const entry = event.target.closest('.entry');
+  if (!entry) return;
+  const root = event.currentTarget;
+  const name = entry.getAttribute('aria-pressed') === 'true' ? null : entry.dataset.name;
+  root.querySelectorAll('.segment').forEach(segment => {
+    segment.classList.toggle('active', name === segment.dataset.name);
+    segment.classList.toggle('dim', !!name && name !== segment.dataset.name);
   });
-  if (snapshots.length > 1) {
-    const values = snapshots.map(snapshot => snapshot.summary?.regions?.['整体']?.current || 0);
-    let peak = 0;
-    result.max_drawdown = 0;
-    const dailyReturns = [];
-    values.forEach((value, index) => {
-      peak = Math.max(peak, value);
-      if (peak > 0) result.max_drawdown = Math.min(result.max_drawdown, (value - peak) / peak * 100);
-      if (index > 0 && values[index - 1] > 0) dailyReturns.push((value - values[index - 1]) / values[index - 1] * 100);
-    });
-    if (dailyReturns.length) {
-      result.max_daily_return = Math.max(...dailyReturns);
-      result.min_daily_return = Math.min(...dailyReturns);
-    }
-  }
-  return result;
-}
-
-// ai coding: 折线图迁移到 ECharts（TradingView 风格）：十字吸附光标、读数固定左上角不随手指/鼠标飘移、触屏按住滑动全程跟踪（touch 隐式捕获，移出绘图区不丢定位）、轻点钉住数值 2026/11/06: 14:48
-const TV_SPLIT = '#f0f0f0';
-const tvAxisLabel = { color: INK3, fontSize: 10, fontFamily: FONT };
-function tvTooltip(fmtVal) {
-  return {
-    trigger: 'axis',
-    // 轻点钉住读数、按住拖动连续刷选；position 固定左上角，不再做左右侧切换
-    // ai coding: 移动端禁用自动光标改为长按手动显示读数 2026/11/06: 16:31
-    triggerOn: isMobileView ? 'none' : 'mousemove|click',
-    // ai coding: 固定读数增加左右内边距并限制在图表宽度内 2026/11/06: 15:44
-    position: [2, 0],
-    confine: true,
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    padding: 0,
-    textStyle: { color: INK, fontSize: 11, fontFamily: FONT },
-    extraCssText: 'box-shadow:none;pointer-events:none;',
-    axisPointer: {
-      // ai coding: 移动端竖线仅响应长按派发的图表动作 2026/11/06: 16:31
-      triggerOn: isMobileView ? 'none' : 'mousemove|click',
-      type: isMobileView ? 'line' : 'cross',
-      snap: true,
-      // ai coding: 光标轴标签使用系统等宽字体并加宽左右内边距，避免字体加载后裁切边缘文字 2026/12/01: 09:12
-      label: { show: !isMobileView, backgroundColor: INK, color: '#fff', fontSize: 10, fontFamily: 'monospace', padding: [3, 8], borderRadius: 2 },
-      lineStyle: { color: INK3, width: 1, type: 'dashed' },
-      crossStyle: { color: INK3, width: 1, type: 'dashed' }
-    },
-    formatter(params) {
-      // ai coding: 读数只包含数据曲线不包含底层网格系列 2026/11/06: 16:47
-      const items = params.filter(p => p.value != null && p.seriesType !== 'custom');
-      if (!items.length) return '';
-      // ai coding: 日期和全部系列读数保持一行并按手机宽度缩小字号与间隔 2026/11/06: 15:51
-      const width = document.getElementById('chartMaster').clientWidth - 32;
-      const fontSize = isMobileView ? Math.max(8, Math.min(11, width / 40)) : 11;
-      const date = '<span style="color:' + INK3 + '">' + items[0].axisValue + '</span>';
-      const vals = items.map(p => '<span style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap">' + p.marker + p.seriesName + ' <b>' + fmtVal(p) + '</b></span>').join('');
-      return '<div style="display:flex;align-items:center;flex-wrap:nowrap;gap:' + (isMobileView ? 6 : 12) + 'px;white-space:nowrap;font-size:' + fontSize + 'px;line-height:18px">' + date + vals + '</div>';
-    }
-  };
-}
-// ai coding: 仅Android触屏设备使用原生震动接口轻震八毫秒移除无效iOS隐藏开关方案 2026/11/06: 19:59
-const scrubHaptic = (() => {
-  const ua = navigator.userAgent || '';
-  const isAndroid = /Android/i.test(ua);
-  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  return () => {
-    if (!isAndroid || !coarse || typeof navigator.vibrate !== 'function') return;
-    try {
-      navigator.vibrate(8);
-    } catch (err) { /* 不支持触感反馈的设备静默忽略 */ }
-  };
-})();
-// ai coding: 单指拖动平移图表长按三百五十毫秒进入读数模式松手隐藏光标 2026/11/06: 16:31
-document.querySelectorAll('#chartMaster,#chartDrawdown,#chartPosition').forEach(host => {
-  // ai coding: 普通滚轮绕过 ECharts 的默认拦截，保留页面滚动 2026/12/03: 10:47
-  const keepPageScroll = event => {
-    if (!event.ctrlKey) event.stopPropagation();
-  };
-  for (const type of ['wheel', 'mousewheel']) {
-    host.addEventListener(type, keepPageScroll, { capture: true, passive: true });
-  }
-
-  let gesture = null;
-  let holdTimer = null;
-  const chart = () => echarts.getInstanceByDom(host);
-  const cancelTimer = () => { clearTimeout(holdTimer); holdTimer = null; };
-  // ai coding: 长按滑出绘图区时将读数坐标限制在左右边界滑回后继续跟随 2026/11/06: 16:33
-  const showReading = touch => {
-    const instance = chart();
-    if (!instance) return;
-    const bounds = host.getBoundingClientRect();
-    const plot = instance.getModel().getComponent('grid').coordinateSystem.getRect();
-    const x = Math.max(plot.x + 0.5, Math.min(plot.x + plot.width - 0.5, touch.clientX - bounds.left));
-    const y = Math.max(plot.y + 0.5, Math.min(plot.y + plot.height - 0.5, touch.clientY - bounds.top));
-    instance.dispatchAction({ type: 'showTip', x, y });
-  };
-  const release = () => {
-    cancelTimer();
-    if (gesture?.holding) chart()?.setOption({ dataZoom: [{ moveOnMouseMove: true }] });
-    chart()?.dispatchAction({ type: 'hideTip' });
-    chart()?.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
-    gesture = null;
-  };
-  host.addEventListener('touchstart', event => {
-    release();
-    if (event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    gesture = { x: touch.clientX, y: touch.clientY, direction: null, holding: false };
-    holdTimer = setTimeout(() => {
-      if (!gesture || gesture.direction) return;
-      gesture.holding = true;
-      chart()?.setOption({ dataZoom: [{ moveOnMouseMove: false }] });
-      showReading(touch);
-      scrubHaptic();
-    }, 350);
-  }, { passive: true });
-  host.addEventListener('touchmove', event => {
-    if (event.touches.length === 2) {
-      release();
-      if (event.cancelable) event.preventDefault();
-      return;
-    }
-    if (!gesture || event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    if (gesture.holding) {
-      if (event.cancelable) event.preventDefault();
-      showReading(touch);
-      return;
-    }
-    const dx = Math.abs(touch.clientX - gesture.x);
-    const dy = Math.abs(touch.clientY - gesture.y);
-    if (!gesture.direction && Math.max(dx, dy) >= 6) {
-      cancelTimer();
-      gesture.direction = dx > dy ? 'horizontal' : 'vertical';
-    }
-    if (gesture.direction === 'horizontal' && event.cancelable) event.preventDefault();
-  }, { passive: false });
-  host.addEventListener('touchend', release, { passive: true });
-  host.addEventListener('touchcancel', release, { passive: true });
+  root.querySelectorAll('.entry').forEach(button =>
+    button.setAttribute('aria-pressed', String(name === button.dataset.name)));
 });
-// ai coding: 从轴指针事件的系列索引读取日期点仅跨日期时触发反馈并在离开时重置 2026/11/06: 19:39
-function bindScrubHaptic(chart) {
-  let lastIdx = null;
-  chart.on('updateAxisPointer', e => {
-    const point = e.axesInfo?.find(axis => axis.seriesDataIndices?.length)?.seriesDataIndices[0];
-    const idx = e.dataIndex ?? e.dataIndexInside ?? point?.dataIndex ?? point?.dataIndexInside;
-    if (idx == null || idx === lastIdx) return;
-    if (lastIdx != null) scrubHaptic();
-    lastIdx = idx;
-  });
-  chart.on('hideTip', () => { lastIdx = null; });
-}
-// ai coding: 按可见日期内的有效数据定位极值，标签朝绘图区内对齐 2026/12/03: 10:50
-function tvExtremum(dates, [first, last], { values, color, unit, lane = 0, vertical = false }) {
-  let maxIndex = -1;
-  let minIndex = -1;
-  for (let index = first; index <= last; index++) {
-    const value = values[index];
-    if (!Number.isFinite(value)) continue;
-    if (maxIndex < 0 || value > values[maxIndex]) maxIndex = index;
-    if (minIndex < 0 || value < values[minIndex]) minIndex = index;
+// @endsection
+
+const lineCharts = new Map();
+// @section line_charts
+// ai coding: 使用原生画布绘制折线、固定读数和吸附十字光标，并支持拖动缩放 2026/12/21: 09:32
+function mountLineChart(host, lines, options) {
+  const plot = host.querySelector('.line-plot');
+  const reading = host.querySelector('.line-reading');
+  const legend = host.querySelector('.line-legend');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.setAttribute('aria-hidden', 'true');
+  plot.replaceChildren(canvas);
+  let start, end, low, high, index, cursor, width, height, zoomWidth, scales;
+  let shown = [];
+  let drag = null;
+  let touch = null;
+  let timer;
+  let frame;
+  const dateLabel = date => date.slice(5).replace('-', '/');
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const step = () => Math.max(1, high - low);
+  const px = i => high === low ? width / 2 : (i - low) / step() * (width - 2) + 1;
+  const py = (value, axis) => {
+    const [min, max] = scales[axis];
+    return 18 + (max - value) / (max - min) * (height - 54);
+  };
+  const indexAt = x => clamp(Math.round(low + x / Math.max(1, width) * (high - low)), low, high);
+  const label = (value, line) => value.toFixed(2) + line.unit;
+  const defaultIndex = () => {
+    if (!options.area) return high;
+    let min = Infinity, result = high;
+    for (let i = low; i <= high; i++) {
+      if (lines[0].values[i] < min) { min = lines[0].values[i]; result = i; }
+    }
+    return result;
+  };
+  function changeRange(first, last) {
+    start = low = first;
+    end = high = last;
+    zoomWidth = end - start;
+    index = defaultIndex();
+    cursor = null;
+    shown = lines.map(line => !line.money || moneyVisible ?
+      (moneyVisible ? line.enabled !== false : !line.money) : false);
+    legend.replaceChildren(...lines.flatMap((line, i) => {
+      if ((line.money && !moneyVisible) || options.area) return [];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = line.name;
+      button.style.setProperty('--line', line.color);
+      button.setAttribute('aria-pressed', String(shown[i]));
+      button.onclick = () => {
+        shown[i] = !shown[i];
+        button.setAttribute('aria-pressed', String(shown[i]));
+        schedule();
+      };
+      return [button];
+    }));
+    draw();
   }
-  const point = (index, isMax) => {
-    const value = values[index];
-    const inward = index <= (first + last) / 2 ? 'right' : 'left';
-    return {
-      coord: [dates[index], value],
-      value,
-      label: {
-        show: true, position: vertical ? (isMax ? 'top' : 'bottom') : inward,
-        distance: vertical ? 10 : 7, offset: [0, (isMax ? 1 : -1) * lane * 16],
-        formatter: String(+value.toFixed(2)) + unit, color, fontSize: 10, fontFamily: FONT,
-        backgroundColor: 'rgba(255,255,255,0.94)', padding: [3, 4], borderRadius: 2
+  function measureAndDraw() {
+    const { clientWidth, clientHeight } = plot;
+    if (!clientWidth || !clientHeight || (clientWidth === width && clientHeight === height)) return;
+    width = clientWidth;
+    height = clientHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    draw();
+  }
+  function draw() {
+    if (!width || start == null) return;
+    ctx.clearRect(0, 0, width, height);
+    const mobile = window.innerWidth <= 600;
+    const records = lines.flatMap((line, i) => {
+      if (!shown[i]) return [];
+      let min, max;
+      for (let point = low; point <= high; point++) {
+        const value = line.values[point];
+        if (!Number.isFinite(value)) continue;
+        if (min == null || value < line.values[min]) min = point;
+        if (max == null || value > line.values[max]) max = point;
       }
-    };
-  };
-  const data = [];
-  if (maxIndex >= 0) {
-    data.push(point(maxIndex, true));
-    if (minIndex !== maxIndex) data.push(point(minIndex, false));
+      return min == null ? [] : [{ line, min, max, lane: i }];
+    });
+    scales = [0, 1].map(axis => {
+      const ranges = records.filter(({line}) => (line.axis || 0) === axis);
+      const min = ranges.length ? Math.min(...ranges.map(({line, min}) => line.values[min])) : 0;
+      const max = ranges.length ? Math.max(...ranges.map(({line, max}) => line.values[max])) : 1;
+      const padding = options.padding || (max - min || Math.abs(max) || 1) * .08;
+      return [min - padding, max + padding];
+    });
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.lineWidth = 1;
+    const bottom = height - 36;
+    if (options.grid) {
+      ctx.strokeStyle = '#eae8e4';
+      ctx.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const y = Math.round(18 + (bottom - 18) * i / 4) + .5;
+        ctx.moveTo(0, y); ctx.lineTo(width, y);
+        if (!mobile) {
+          for (const axis of [0, 1]) {
+            const record = records.find(({line}) => (line.axis || 0) === axis);
+            if (!record) continue;
+            const [min, max] = scales[axis];
+            ctx.textAlign = axis ? 'right' : 'left';
+            ctx.fillStyle = '#737373';
+            ctx.fillText(Number((max - (max - min) * i / 4).toFixed(1)) + record.line.unit,
+              axis ? width - 4 : 4, y - 3);
+          }
+        }
+      }
+      ctx.stroke();
+    } else if (!mobile && records.length) {
+      ctx.fillStyle = '#737373';
+      ctx.textAlign = 'left';
+      for (let tick = 0; tick <= 4; tick++) {
+        const [min, max] = scales[0];
+        ctx.fillText(Number((max - (max - min) * tick / 4).toFixed(1)) + '%',
+          4, 15 + (bottom - 18) * tick / 4);
+      }
+    }
+    ctx.strokeStyle = '#e4e4e4';
+    ctx.beginPath(); ctx.moveTo(0, bottom + .5); ctx.lineTo(width, bottom + .5); ctx.stroke();
+    const count = Math.min(high - low, Math.max(1, Math.floor(width / (mobile ? 85 : 120))));
+    for (let i = 0; i <= count; i++) {
+      const point = low + (count ? Math.round(i / count * (high - low)) : 0);
+      ctx.textAlign = px(point) < 20 ? 'left' : px(point) > width - 20 ? 'right' : 'center';
+      ctx.fillStyle = '#737373';
+      ctx.fillText(dateLabel(data.d[point]), px(point), bottom + 16);
+    }
+    for (const { line, min, max, lane } of records) {
+      const axis = line.axis || 0;
+      let connected = false;
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = mobile ? 1.3 : 2;
+      ctx.beginPath();
+      for (let point = low; point <= high; point++) {
+        const value = line.values[point];
+        if (!Number.isFinite(value)) { connected = false; continue; }
+        const x = px(point), y = py(value, axis);
+        if (connected) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+        connected = true;
+      }
+      ctx.stroke();
+      if (options.area && connected) {
+        ctx.lineTo(px(high), 18); ctx.lineTo(px(low), 18); ctx.closePath();
+        const gradient = ctx.createLinearGradient(0, 18, 0, bottom);
+        gradient.addColorStop(0, 'rgba(0,0,0,.02)');
+        gradient.addColorStop(1, 'rgba(0,0,0,.32)');
+        ctx.fillStyle = gradient;
+        ctx.fill();
+      }
+      for (const point of min === max ? [max] : [max, min]) {
+        const x = px(point), y = py(line.values[point], axis);
+        ctx.fillStyle = line.color;
+        ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
+        const value = label(line.values[point], line);
+        const offset = (options.grid ? lane * 10 : 0);
+        const textY = clamp(point === max ? y - 6 - offset : y + 13 + offset, 12, bottom + 1);
+        ctx.textAlign = 'left';
+        const textWidth = ctx.measureText(value).width;
+        const textX = clamp(x - textWidth / 2, 2, Math.max(2, width - textWidth - 2));
+        ctx.fillStyle = '#fcfbf8';
+        ctx.fillRect(textX - 1, textY - 9, textWidth + 2, 12);
+        ctx.fillStyle = line.color;
+        ctx.fillText(value, textX, textY);
+      }
+    }
+    if (cursor) {
+      const x = px(index);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#9a9a9a';
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(x, 18); ctx.lineTo(x, bottom);
+      ctx.moveTo(0, cursor.y); ctx.lineTo(width, cursor.y); ctx.stroke();
+      ctx.setLineDash([]);
+      for (const { line } of records) {
+        const value = line.values[index];
+        if (!Number.isFinite(value)) continue;
+        ctx.fillStyle = line.color;
+        ctx.beginPath(); ctx.arc(x, py(value, line.axis || 0), 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    const readout = [data.d[index], ...records.flatMap(({line}) => {
+      const value = line.values[index];
+      return Number.isFinite(value) ? [line.name + ' ' + label(value, line)] : [];
+    })].join('　');
+    if (reading.textContent !== readout) reading.textContent = readout;
   }
-  return {
-    symbol: 'circle', symbolSize: 4,
-    itemStyle: { color, borderColor: '#fff', borderWidth: 1 },
-    data
+  function schedule() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; draw(); });
+  }
+  function scrub(x, y, buzz = false) {
+    const next = indexAt(x);
+    if (buzz && next !== index) navigator.vibrate?.(8);
+    index = next;
+    cursor = { y: clamp(y, 18, height - 36) };
+    schedule();
+  }
+  function windowAt(nextLow, span) {
+    const last = end - span;
+    low = clamp(Math.round(nextLow), start, last);
+    high = low + span;
+    index = clamp(index, low, high);
+    schedule();
+  }
+  function zoom(span, anchor, fraction) {
+    zoomWidth = clamp(span, Math.min(1, end - start), end - start);
+    const next = Math.round(zoomWidth);
+    windowAt(anchor - next * fraction, next);
+  }
+  plot.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    plot.focus({ preventScroll: true });
+    drag = { x: event.clientX, low };
+    plot.setPointerCapture(event.pointerId);
+    scrub(event.offsetX, event.offsetY);
+  });
+  plot.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse') return;
+    if (drag && high - low < end - start) windowAt(drag.low - (event.clientX - drag.x) / width * step(), high - low);
+    scrub(event.offsetX, event.offsetY);
+  });
+  plot.addEventListener('lostpointercapture', () => { drag = null; });
+  plot.addEventListener('pointerleave', () => { if (!touch) { cursor = null; schedule(); } });
+  plot.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    index = clamp(index + (event.key === 'ArrowLeft' ? -1 : 1), low, high);
+    cursor = { y: height / 2 };
+    schedule();
+  });
+  plot.addEventListener('wheel', event => {
+    if (!event.ctrlKey || start === end) return;
+    event.preventDefault();
+    const fraction = clamp(event.offsetX / width, 0, 1);
+    zoom(zoomWidth * Math.exp(clamp(event.deltaY, -100, 100) * .009), low + step() * fraction, fraction);
+  }, { passive: false });
+  const contact = finger => {
+    const bounds = plot.getBoundingClientRect();
+    return { x: finger.clientX - bounds.left, y: finger.clientY - bounds.top };
   };
-}
-// ai coding: 缩放平移或切换图例时重算唯一可见曲线的视口极值 2026/12/03: 10:50
-function bindVisibleExtrema(chart, dates, lines) {
-  const update = () => {
-    const model = chart.getModel();
-    const range = model.getComponent('xAxis').axis.scale.getExtent();
-    const selected = model.getComponent('legend').option.selected || {};
-    const visible = Object.keys(lines).filter(name => selected[name] !== false);
-    chart.setOption({
-      series: Object.entries(lines).map(([name, options]) => ({
-        name,
-        markPoint: visible.length === 1 && visible[0] === name
-          ? tvExtremum(dates, range, options)
-          : { data: [] }
-      }))
-    });
+  const pinch = fingers => {
+    const a = contact(fingers[0]), b = contact(fingers[1]);
+    return { fraction: clamp((a.x + b.x) / 2 / width, 0, 1), distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
   };
-  update();
-  chart.on('datazoom', update);
-  chart.on('legendselectchanged', update);
-}
-function tvBaseOption(pointCount) {
-  // ai coding: 所有折线图统一单行读数上下留白和日期图例间距 2026/11/06: 16:40
-  const legendBase = { icon: 'rect', itemWidth: 14, itemHeight: 3, itemGap: 14,
-    textStyle: { color: INK2, fontSize: 11, fontFamily: FONT }, inactiveColor: '#cccccc' };
-  return {
-    animation: false,
-    textStyle: { fontFamily: FONT },
-    // ai coding: 所有折线图统一左侧零留白右侧十二像素安全间距 2026/11/06: 18:50
-    grid: { left: 0, right: 12, top: 30, bottom: isMobileView ? 30 : 32, containLabel: true },
-    // ai coding: 折线图支持 Ctrl 加滚轮及触屏双指缩放，长按时暂停平移 2026/12/03: 10:45
-    dataZoom: [{ type: 'inside', xAxisIndex: 0, filterMode: 'none',
-      start: 0, end: 100, minValueSpan: 1, throttle: 50,
-      zoomOnMouseWheel: 'ctrl', moveOnMouseMove: true, moveOnMouseWheel: false,
-      preventDefaultMouseMove: false }],
-    legend: isMobileView
-      ? { left: 'center', bottom: 0, ...legendBase }
-      : { right: 4, top: 2, ...legendBase },
-    xAxis: {
-      type: 'category', boundaryGap: false,
-      axisLine: { lineStyle: { color: RULE } }, axisTick: { show: false },
-      // ai coding: 折线图强制显示左右端日期并朝图内对齐避免边缘裁切 2026/11/06: 16:43
-      axisLabel: { ...tvAxisLabel, margin: 12, interval: isMobileView ? Math.max(0, Math.ceil(pointCount / 4) - 1) : 'auto', showMinLabel: true, alignMinLabel: 'left', showMaxLabel: true, alignMaxLabel: 'right', hideOverlap: true, formatter: v => String(v).slice(5).replace('-', '/') }
+  plot.addEventListener('touchstart', event => {
+    clearTimeout(timer);
+    if (event.touches.length === 2) {
+      const gesture = pinch(event.touches);
+      touch = { ...gesture, anchor: low + step() * gesture.fraction, span: step() };
+      cursor = null;
+      return;
     }
-  };
-}
-// ai coding: ECharts 折线图随窗口尺寸自适应；监听只注册一次、运行时动态取实例，日期筛选重建图表后仍有效 2026/11/06: 14:48
-window.addEventListener('resize', () => {
-  document.querySelectorAll('#page .echarts-host').forEach(el => {
-    const inst = echarts.getInstanceByDom(el);
-    if (inst) inst.resize();
-  });
-});
-
-// ai coding: 左右键切换当前选中折线图的相邻日期并保留其他控件的键盘操作 2026/12/01: 09:04
-let moveSelectedLinePoint = null;
-document.addEventListener('keydown', event => {
-  if (!moveSelectedLinePoint || event.defaultPrevented || event.target !== document.body ||
-      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-  event.preventDefault();
-  moveSelectedLinePoint(event.key === 'ArrowLeft' ? -1 : 1);
-});
-
-// ai coding: 重绘所选快照并移除不再展示的 meta 信息和开始日期参数 2026/10/09: 16:03
-function renderReport(snapshots, endDate){
-  // ai coding: 重绘前清除旧顶部读数避免关闭金额后残留已解锁金额 2026/11/07: 14:13
-  document.querySelectorAll('.chart-default-reading').forEach(reading => reading.remove());
-  // ai coding: 重绘前清除折线图键盘选中状态并销毁旧图表实例 2026/12/01: 09:04
-  moveSelectedLinePoint = null;
-  document.querySelectorAll('#page .echarts-host').forEach(el => {
-    const inst = echarts.getInstanceByDom(el);
-    if (inst) inst.dispose();
-  });
-  document.querySelectorAll('#page canvas').forEach(canvas => {
-    const chart = Chart.getChart(canvas);
-    if (chart) chart.destroy();
-  });
-  document.querySelector('[data-range-notice]')?.remove();
-  latest = snapshots[snapshots.length - 1] || {};
-  const summary = latest.summary || {};
-  const holdings = latest.holdings || [];
-  const stats = calculateRangeStats(snapshots);
-
-// ── 01 Overview strip ──
-const stripEl = document.getElementById('strip');
-const holdingsCurrent = summary.regions?.['整体']?.current ?? summary.holdings_current;
-const totalPnl = summary.total_pnl;
-const totalRoi = summary.total_roi;
-// ai coding: 概览标签使用中文并删除重复序号与缩写 2026/11/06: 16:22
-const cells = [
-  { num:'持仓总资产', label:'', value: fmtWan(holdingsCurrent), sub:'', cls:'' },
-  { num:'区间收益', label:'', value: fmtWan(totalPnl), sub:'', cls: colorClass(totalPnl) },
-  { num:'区间收益率', label:'', value: fmtPct(totalRoi), sub:'', cls: colorClass(totalRoi) },
-  { num:'最大回撤', label:'', value: stats.max_drawdown != null ? stats.max_drawdown.toFixed(2) + '%' : '—', sub: '', cls:'down' },
-];
-stripEl.innerHTML = cells.map(c => `
-  <div class="cell">
-    <div class="num">${c.num}</div>
-    <div class="val ${c.cls}">${c.value}</div>
-  </div>`).join('');
-
-// ── Time series ──
-const dates = snapshots.map(s => s.date);
-const assetValues = snapshots.map(s => (s.summary || {}).holdings_current || 0);
-const pnlValues   = snapshots.map(s => (s.summary || {}).total_pnl);
-const roiValues   = snapshots.map(s => (s.summary || {}).total_roi);
-
-const assetWan = assetValues.map(v => v ? +(v/10000).toFixed(2) : null);
-const pnlWan   = pnlValues.map(v => v != null ? +(v/10000).toFixed(2) : null);
-const roiVals  = roiValues.map(v => v != null ? v : null);
-
-// position rate series + region current values
-const regionKeys = ['整体', '国内', '境外'];
-const posRate = {};
-regionKeys.forEach(r => posRate[r] = []);
-const regCur = {};
-regionKeys.forEach(r => regCur[r] = []);
-snapshots.forEach(s => {
-  const sg = s.summary || {};
-  const b = sg.base;
-  const regions = sg.regions || {};
-  regionKeys.forEach(r => {
-    const reg = regions[r];
-    const cur = (reg && reg.current != null) ? reg.current : null;
-    const inv = (reg && reg.invested != null) ? reg.invested : null;
-    regCur[r].push(cur);
-    if (b && b > 0 && inv != null) {
-      posRate[r].push(+(inv / b * 100).toFixed(2));
-    } else {
-      posRate[r].push(null);
+    if (event.touches.length !== 1) return;
+    touch = { ...contact(event.touches[0]), low };
+    timer = setTimeout(() => {
+      if (!touch) return;
+      touch.mode = 'scrub';
+      scrub(touch.x, touch.y, true);
+    }, 260);
+  }, { passive: true });
+  plot.addEventListener('touchmove', event => {
+    if (!touch) return;
+    if (event.touches.length === 2 && touch.distance) {
+      if (event.cancelable) event.preventDefault();
+      const gesture = pinch(event.touches);
+      zoom(touch.span * touch.distance / gesture.distance, touch.anchor, gesture.fraction);
+      return;
     }
-  });
-});
+    if (event.touches.length !== 1 || touch.distance) return;
+    const { x, y } = contact(event.touches[0]);
+    const dx = x - touch.x, dy = y - touch.y;
+    if (!touch.mode && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+      clearTimeout(timer);
+      touch.mode = Math.abs(dx) > Math.abs(dy) ? 'pan' : 'scroll';
+    }
+    if (touch.mode !== 'pan' && touch.mode !== 'scrub') return;
+    if (event.cancelable) event.preventDefault();
+    if (touch.mode === 'pan' && high - low < end - start) windowAt(touch.low - dx * step() / width, high - low);
+    else scrub(x, y, true);
+  }, { passive: false });
+  function release() {
+    clearTimeout(timer);
+    touch = null;
+    cursor = null;
+    schedule();
+  }
+  plot.addEventListener('touchend', release);
+  plot.addEventListener('touchcancel', release);
+  const resize = new ResizeObserver(measureAndDraw);
+  resize.observe(plot);
+  return { changeRange, measureAndDraw };
+}
 
-// drawdown per region (peak-to-current)
-function ddSeries(arr){
+// ai coding: 折线接近视口才启用交互，导出时可同步初始化 2026/12/21: 09:32
+function registerLine(id, lines, options = {}) {
+  const host = document.getElementById(id);
+  if (!host) return;
+  let chart;
+  function ensure() {
+    if (!chart) {
+      chart = mountLineChart(host, lines, options);
+      if (chart) {
+        chart.changeRange(rangeFirst, rangeLast);
+        chart.measureAndDraw();
+      }
+    }
+    return chart;
+  }
+  lineCharts.set(host, { ensure, refresh: () => chart?.changeRange(rangeFirst, rangeLast) });
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { ensure(); observer.disconnect(); }
+    }, { rootMargin: '200px' });
+    observer.observe(host);
+  } else ensure();
+}
+
+// @endsection
+
+// ai coding: 按启用项使用列式数据初始化折线，回撤在切换范围时重算 2026/12/21: 09:32
+function rangeDrawdowns(first, last) {
   let peak = 0;
-  return arr.map(v => {
-    if (v == null) return null;
-    if (v > peak) peak = v;
-    return peak > 0 ? Math.round((v - peak) / peak * 100 * 100) / 100 : 0;
+  return data.o.slice(first, last + 1).map(value => {
+    const current = value || 0;
+    peak = Math.max(current, peak);
+    return peak ? (current - peak) / peak * 100 : 0;
   });
 }
-const ddOverall  = ddSeries(regCur['整体']);
-const ddDomestic = ddSeries(regCur['国内']);
-const ddOverseas = ddSeries(regCur['境外']);
-
-// ai coding: 主图 ECharts 双轴折线：系列改名 资产/收益/收益率，默认仅显示收益率（点图例可开另外两条），三实线黑/蓝/橙，十字吸附光标，读数固定左上角单行 2026/11/06: 15:26
-// ai coding: 从配置读取三条曲线默认显隐缺失配置时保持仅显示收益率 2026/11/06: 16:38
-const summarySeriesConfig = pageConfig?.summary_series || {};
-const summarySeriesDefaults = { asset: false, pnl: false, roi: true };
-// ai coding: 隐藏金额时主图仅显示收益率曲线避免曲线与刻度泄露资产收益金额 2026/11/07: 14:10
-const defaultSeriesVisible = key => !moneyVisible ? key === 'roi' : typeof summarySeriesConfig[key] === 'boolean'
-  ? summarySeriesConfig[key] : summarySeriesDefaults[key];
-const masterChart = echarts.init(document.getElementById('chartMaster'));
-masterChart.setOption({
-  ...tvBaseOption(dates.length),
-  // ai coding: 主图内部左右零留白组件边距仅由外层容器承担避免重复或抵消 2026/11/06: 19:02
-  grid: { ...tvBaseOption(dates.length).grid, top: 30, left: 0, right: 0 },
-  legend: { ...tvBaseOption(dates.length).legend, data: moneyVisible ? ['资产', '收益', '收益率'] : ['收益率'], selected: { '资产': defaultSeriesVisible('asset'), '收益': defaultSeriesVisible('pnl'), '收益率': defaultSeriesVisible('roi') } },
-  tooltip: tvTooltip(p => p.seriesName === '收益率' ? p.value.toFixed(2) + '%' : fmtWan(p.value * 10000)),
-  xAxis: { ...tvBaseOption(dates.length).xAxis, data: dates },
-  yAxis: [
-    { type: 'value', position: 'left',
-      axisLine: { show: false }, axisTick: { show: false },
-      // ai coding: 主图左轴刻度置于图内避免桌面刻度挤出左侧留白 2026/11/06: 18:49
-      axisLabel: { ...tvAxisLabel, color: INK2, show: moneyVisible && !hideYAxisLabel, inside: true, align: 'left', margin: 8 },
-      splitLine: { lineStyle: { color: TV_SPLIT } } },
-    { type: 'value', position: 'right',
-      axisLine: { show: false }, axisTick: { show: false },
-      // ai coding: 右轴刻度放入图内避免图表自动追加单侧外部间距 2026/11/06: 19:02
-      axisLabel: { ...tvAxisLabel, formatter: '{value}%', show: !hideYAxisLabel, inside: true, align: 'right', margin: 8 },
-      splitLine: { show: false } }
-  ],
-  series: [
-    { name: '资产', type: 'line', data: assetWan, yAxisIndex: 0,
-      // ai coding: 资产曲线去掉末端名称保留固定灰色与统一线宽 2026/11/06: 19:25
-      symbol: 'none', showSymbol: false, endLabel: { show: false },
-      smooth: 0.3, lineStyle: { color: C_ASSET, width: LW_MAIN }, itemStyle: { color: C_ASSET } },
-    { name: '收益', type: 'line', data: pnlWan, yAxisIndex: 0,
-      // ai coding: 收益曲线去掉末端名称保留固定深红与统一线宽 2026/11/06: 19:25
-      symbol: 'none', showSymbol: false, endLabel: { show: false },
-      smooth: 0.3, lineStyle: { color: C_PNL, width: LW_MAIN }, itemStyle: { color: C_PNL } },
-    { name: '收益率', type: 'line', data: roiVals, yAxisIndex: 1,
-      // ai coding: 收益率曲线去掉末端名称保留固定深绿与统一线宽 2026/11/06: 19:25
-      symbol: 'none', showSymbol: false, endLabel: { show: false },
-      smooth: 0.3, lineStyle: { color: C_ROI, width: LW_MAIN }, itemStyle: { color: C_ROI } }
-  ]
-});
-bindScrubHaptic(masterChart);
-// ai coding: 主图三条曲线接入视口极值并沿用原有颜色单位及标签错位 2026/12/03: 10:50
-bindVisibleExtrema(masterChart, dates, {
-  '资产': { values: assetWan, color: C_ASSET, unit: '万', lane: 1 },
-  '收益': { values: pnlWan, color: C_PNL, unit: '万', lane: 2 },
-  '收益率': { values: roiVals, color: C_ROI, unit: '%' }
-});
-
-// ── 03 Drawdown (ECharts 面积线) ──
-// ai coding: 回撤曲线和极值使用黑色并将面积改为由白到黑的灰阶渐变 2026/11/06: 15:44
-const drawdownChart = echarts.init(document.getElementById('chartDrawdown'));
-drawdownChart.setOption({
-  ...tvBaseOption(dates.length),
-  // ai coding: 回撤内部左右零留白组件配置统一作用于外层 2026/11/06: 19:02
-  grid: { ...tvBaseOption(dates.length).grid, left: 0, right: 0 },
-  tooltip: tvTooltip(p => p.value.toFixed(2) + '%'),
-  xAxis: { ...tvBaseOption(dates.length).xAxis, data: dates },
-  yAxis: { type: 'value',
-    axisLine: { show: false }, axisTick: { show: false },
-    // ai coding: 回撤左轴刻度移入图内确保左侧零留白 2026/11/06: 18:50
-    axisLabel: { ...tvAxisLabel, color: INK2, formatter: '{value}%', show: !hideYAxisLabel, inside: true, align: 'left', margin: 8 },
-    // ai coding: 回撤分析关闭横向网格线保留纵轴刻度 2026/11/06: 20:02
-    splitLine: { show: false } },
-  series: [
-    { name: '回撤', type: 'line', data: ddOverall, symbol: 'none', smooth: 0.3,
-      // ai coding: 回撤曲线与仓位率统一使用同一线宽 2026/11/06: 18:43
-      lineStyle: { color: INK, width: LW_MAIN }, itemStyle: { color: INK },
-      areaStyle: { origin: 'end', color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-        { offset: 0, color: 'rgba(255,255,255,0.06)' },
-        { offset: 1, color: 'rgba(0,0,0,0.48)' }
-      ]) } }
-  ]
-});
-bindScrubHaptic(drawdownChart);
-// ai coding: 回撤曲线标记可见日期内的最高和最低回撤 2026/12/03: 10:50
-bindVisibleExtrema(drawdownChart, dates, { '回撤': { values: ddOverall, color: INK, unit: '%' } });
-
-// ── 04 Position rate (ECharts 单折线) ──
-const posRateData = snapshots.map(s => (s.summary || {}).holdings_pos_curr_pct);
-// ai coding: 仓位率纵轴按有效数据极值上下各增加十个百分点 2026/11/06: 16:22
-const validPositionRates = posRateData.filter(Number.isFinite);
-const positionMin = validPositionRates.length ? Math.min(...validPositionRates) - 10 : -10;
-const positionMax = validPositionRates.length ? Math.max(...validPositionRates) + 10 : 10;
-const positionChart = echarts.init(document.getElementById('chartPosition'));
-positionChart.setOption({
-  ...tvBaseOption(dates.length),
-  // ai coding: 仓位率内部左右零留白组件配置统一作用于外层 2026/11/06: 19:02
-  grid: { ...tvBaseOption(dates.length).grid, left: 0, right: 0 },
-  // ai coding: 仓位图图例仅显示仓位曲线不显示辅助网格 2026/11/06: 16:47
-  legend: { ...tvBaseOption(dates.length).legend, data: ['仓位'] },
-  tooltip: tvTooltip(p => p.value.toFixed(2) + '%'),
-  xAxis: { ...tvBaseOption(dates.length).xAxis, data: dates },
-  yAxis: { type: 'value', min: positionMin, max: positionMax,
-    axisLine: { show: false }, axisTick: { show: false },
-    // ai coding: 仓位率左轴刻度移入图内确保左侧零留白 2026/11/06: 18:50
-    axisLabel: { ...tvAxisLabel, color: INK2, formatter: '{value}%', show: !hideYAxisLabel, inside: true, align: 'left', margin: 8 },
-    splitLine: { show: false } },
-  series: [
-    { name: '仓位', type: 'line', data: posRateData, symbol: 'none', smooth: 0.3,
-      lineStyle: { color: INK, width: LW_MAIN }, itemStyle: { color: INK } }
-  ]
-});
-bindScrubHaptic(positionChart);
-// ai coding: 仓位率按可见日期标记极值，最高点标签在上方、最低点标签在下方 2026/12/03: 10:50
-bindVisibleExtrema(positionChart, dates, { '仓位': { values: posRateData, color: INK, unit: '%', vertical: true } });
-// ai coding: 三张折线图初始展示最新值并在交互结束后保留最后查看日期读数同步图例显隐 2026/11/06: 19:42
-function bindLatestReading(chart) {
-  const host = chart.getDom();
-  host.style.position = 'relative';
-  const reading = document.createElement('div');
-  // ai coding: 标记顶部默认读数供金额切换重绘时清理 2026/11/07: 14:13
-  reading.className = 'chart-default-reading';
-  reading.style.cssText = 'position:absolute;left:2px;right:16px;top:0;pointer-events:none;z-index:2;overflow:hidden;';
-  host.appendChild(reading);
-  // ai coding: 回撤分析默认选取区间最大跌幅发生点其他折线图仍默认最新日期 2026/11/06: 20:03
-  const maxDrawdownIndex = ddOverall.indexOf(Math.min(...ddOverall.filter(Number.isFinite)));
-  let readingIndex = chart === drawdownChart && maxDrawdownIndex >= 0 ? maxDrawdownIndex : dates.length - 1;
-  const formatter = chart.getOption().tooltip[0].formatter;
-  chart.setOption({ tooltip: { formatter(params) {
-    const date = params.find(item => item.seriesType === 'line' && item.value != null)?.axisValue;
-    const index = dates.indexOf(date);
-    if (index >= 0) readingIndex = index;
-    return formatter(params);
-  } } });
-  const render = () => {
-    const option = chart.getOption();
-    const selected = option.legend?.[0]?.selected || {};
-    const index = readingIndex;
-    const params = option.series.filter(series => series.type === 'line' && selected[series.name] !== false).map(series => {
-      const color = series.lineStyle?.color || series.itemStyle?.color || INK;
-      return { seriesName: series.name, seriesType: 'line', axisValue: dates[index], value: series.data[index],
-        marker: '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + color + '"></span>' };
+let updateCalendar = null;
+// @section summary
+const perWan = values => values.map(value => value == null ? null : Number((value / 10000).toFixed(2)));
+registerLine('chartMaster', [
+  { name: '资产', values: perWan(data.a), unit: '万', color: '#5b5b5b', money: true, enabled: pageConfig.summary_series.asset },
+  { name: '收益', values: data.p, unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
+  { name: '收益率', values: data.r, unit: '%', color: LOSS, axis: 1, enabled: pageConfig.summary_series.roi }
+], { grid: true });
+// @endsection
+// @section drawdown
+const drawdownValues = [];
+function refreshDrawdowns(first, last) {
+  rangeDrawdowns(first, last).forEach((value, index) => { drawdownValues[first + index] = value; });
+}
+refreshDrawdowns(rangeFirst, rangeLast);
+registerLine('chartDrawdown', [{ name: '回撤', values: drawdownValues, unit: '%', color: INK }], { area: true });
+// @endsection
+// @section position
+registerLine('chartPosition', [{ name: '仓位', values: data.w, unit: '%', color: INK }], { padding: 10 });
+// @endsection
+// @section closed_range
+// ai coding: 日期切换时按区间计算清仓表现并更新原生横条 2026/12/21: 09:32
+function renderClosed(snapshots, first, last) {
+  const host = document.getElementById('chartClosed');
+  if (!host) return;
+  const current = new Set(snapshots[last].map(holding => holding[0]));
+  const positions = new Map();
+  for (let i = first; i <= last; i++) {
+    for (const [name, invested, value, cost, price] of snapshots[i]) {
+      if (current.has(name)) continue;
+      if (!positions.has(name)) positions.set(name, { name, invested: invested || 0, value: value || 0, cost, price });
+      else {
+        const position = positions.get(name);
+        if (value != null) position.value = value;
+        if (price != null) position.price = price;
+      }
+    }
+  }
+  const rows = [...positions.values()].map(row => {
+    const pnl = row.value - row.invested;
+    const roi = row.cost && row.price ? (row.price - row.cost) / row.cost * 100 :
+      row.invested ? pnl / row.invested * 100 : 0;
+    return { name: row.name, pnl, roi };
+  }).sort((a, b) => a.pnl - b.pnl);
+  const maxPnl = Math.max(1, ...rows.map(row => Math.abs(row.pnl)));
+  const maxRoi = Math.max(1, ...rows.map(row => Math.abs(row.roi)));
+  host.closest('.section').hidden = !rows.length;
+  host.replaceChildren(...rows.map(({ name, pnl, roi }) => {
+    const row = document.createElement('div');
+    row.className = 'closed-row ' + colorClass(pnl);
+    const title = document.createElement('span');
+    title.textContent = name;
+    row.append(title);
+    for (const [value, max, unit, mask] of [[pnl, maxPnl, '万', 'money-value'], [roi, maxRoi, '%', 'money-mask']]) {
+      const plot = document.createElement('div');
+      plot.className = 'rank-plot ' + mask;
+      const line = document.createElement('i');
+      line.className = 'closed-bar';
+      line.style.setProperty('--left', (value < 0 ? 50 - Math.abs(value) / max * 50 : 50) + '%');
+      line.style.setProperty('--span', Math.abs(value) / max * 50 + '%');
+      const reading = document.createElement('span');
+      reading.className = mask;
+      reading.textContent = unit === '万' ? (value / 10000).toFixed(2) + unit : fmtPct(value);
+      plot.append(line);
+      row.append(plot, reading);
+    }
+    return row;
+  }));
+}
+// @endsection
+// @section date_filter
+// ai coding: 按需加载历史片段，保留无数据时的上次有效范围并避免异步切换覆盖新选择 2026/12/21: 09:32
+const dateStart = document.getElementById('dateStart');
+const dateEnd = document.getElementById('dateEnd');
+const dateFilterStatus = document.getElementById('dateFilterStatus');
+if (dateStart && dateEnd) {
+  let historyPromise;
+  let request = 0;
+  function loadHistory() {
+    if (historyPromise) return historyPromise;
+    historyPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = portfolioAssetUrl('data/' + rawData.history);
+      script.onload = () => {
+        const content = window.portfolioHistory;
+        delete window.portfolioHistory;
+        script.remove();
+        if (content) resolve(content);
+        else reject(new Error('历史数据格式无效'));
+      };
+      script.onerror = () => { script.remove(); reject(new Error('历史数据加载失败')); };
+      document.head.append(script);
+    }).catch(error => { historyPromise = null; throw error; });
+    return historyPromise;
+  }
+  async function applyDateRange() {
+    const current = ++request;
+    dateFilterStatus.textContent = '';
+    const startDate = dateStart.value, endDate = dateEnd.value;
+    if (!dateStart.validity.valid || !dateEnd.validity.valid || startDate > endDate) {
+      dateFilterStatus.textContent = '请选择有效的起止日期。';
+      return;
+    }
+    const first = data.d.findIndex(date => date >= startDate && date <= endDate);
+    if (first < 0) {
+      dateFilterStatus.textContent = '所选区间没有快照。';
+      return;
+    }
+    let last = first;
+    while (last + 1 < data.d.length && data.d[last + 1] <= endDate) last++;
+    if (rangeFirst === first && rangeLast === last) return;
+    let history;
+    try {
+      history = await loadHistory();
+    } catch (error) {
+      if (current === request) dateFilterStatus.textContent = error.message;
+      return;
+    }
+    if (current !== request) return;
+    rangeFirst = first;
+    rangeLast = last;
+    latestDate = data.d[last];
+    for (const [id, html] of Object.entries(history.fragments[last])) {
+      document.getElementById(id).innerHTML = html;
+    }
+    // @section stats
+    const returns = [];
+    for (let i = first + 1; i <= last; i++) {
+      if (data.o[i - 1] > 0) {
+        returns.push(Number((((data.o[i] || 0) - data.o[i - 1]) / data.o[i - 1] * 100).toFixed(2)));
+      }
+    }
+    document.querySelectorAll('[data-range-stat]').forEach(element => {
+      const stat = element.dataset.rangeStat;
+      const value = returns.length ? (stat === 'max' ? Math.max(...returns) : Math.min(...returns)) : null;
+      element.hidden = value == null;
+      element.querySelector('.v').textContent = fmtPct(value);
+      element.querySelector('.v').className = 'v ' + colorClass(value);
     });
-    reading.innerHTML = formatter(params);
-  };
-  render();
-  // ai coding: 十字光标选中后按键逐点移动，跳过无读数日期并停在当前可见区间边界 2026/12/01: 09:04
-  const movePoint = step => {
-    const { legend, series } = chart.getOption();
-    const selected = legend?.[0]?.selected || {};
-    const [first, last] = chart.getModel().getComponent('xAxis').axis.scale.getExtent();
-    for (let index = readingIndex + step; index >= first && index <= last; index += step) {
-      const seriesIndex = series.findIndex(line => line.type === 'line' &&
-        selected[line.name] !== false && Number.isFinite(line.data[index]));
-      if (seriesIndex < 0) continue;
-      chart.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: index });
-      break;
-    }
-  };
-  chart.on('showTip', () => {
-    reading.hidden = true;
-    moveSelectedLinePoint = movePoint;
-  });
-  chart.on('hideTip', () => {
-    if (moveSelectedLinePoint === movePoint) moveSelectedLinePoint = null;
-    render();
-    reading.hidden = false;
-  });
-  chart.on('legendselectchanged', render);
+    const drawdown = document.querySelector('[data-stat-drawdown]');
+    drawdown.hidden = last === first;
+    drawdown.querySelector('.v').textContent = Math.min(...rangeDrawdowns(first, last)).toFixed(2) + '%';
+    // @endsection
+    // @section overview
+    document.getElementById('overviewDrawdown').textContent = last > first ? Math.min(...rangeDrawdowns(first, last)).toFixed(2) + '%' : '—';
+    // @endsection
+    // @section closed
+    renderClosed(history.closed, first, last);
+    // @endsection
+    // @section drawdown
+    refreshDrawdowns(first, last);
+    // @endsection
+    lineCharts.forEach(chart => chart.refresh());
+    // @section calendar
+    if (updateCalendar) updateCalendar('range');
+    else loadFeature('calendar').catch(() => {});
+    // @endsection
+  }
+  [dateStart, dateEnd].forEach(input => input.addEventListener('change', () => {
+    document.getElementById(input.id + 'Display').textContent = input.value;
+    applyDateRange();
+  }));
 }
-[masterChart, drawdownChart, positionChart].forEach(bindLatestReading);
-
-// ai coding: 合并市场仓位为比例条使用高区分度色板并联动完整标的占比列表 2026/11/06: 17:09
-const allocationRoot = document.getElementById('portfolioAllocation');
-allocationRoot.replaceChildren();
-const allocationRows = holdings.filter(h => Number.isFinite(h.current) && h.current > 0)
-  .map(h => ({ name: h.name, market: h.market || '其他', value: h.current }))
-  .sort((a, b) => b.value - a.value);
-const allocationTotal = allocationRows.reduce((sum, row) => sum + row.value, 0);
-const allocationMarketNames = { HK: '港股', US: '美股', CN: 'A股' };
-// ai coding: 恢复原始绿灰蓝同色系配色并为未来A股保留中性暖灰色系 2026/11/06: 17:12
-const allocationTones = {
-  HK: { hue: 161, saturation: 21, lightness: 47, step: 7 },
-  US: { hue: 205, saturation: 12, lightness: 36, step: 8 },
-  CN: { hue: 36, saturation: 12, lightness: 42, step: 7 }
-};
-const allocationGroups = [];
-allocationRows.forEach(row => {
-  row.pct = row.value / allocationTotal * 100;
-  let group = allocationGroups.find(item => item.market === row.market);
-  if (!group) { group = { market: row.market, pct: 0, rows: [] }; allocationGroups.push(group); }
-  group.pct += row.pct;
-  group.rows.push(row);
+// @endsection
+</script>
+<script>
+// ai coding: 到达对应模块才加载交互脚本，截图仅在用户操作时加载 2026/12/21: 09:33
+const featureLoads = new Map();
+function loadFeature(name) {
+  const previous = featureLoads.get(name);
+  if (previous) return previous;
+  const loading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = portfolioAssetUrl('assets/' + rawData.features[name]);
+    script.onload = () => { script.remove(); resolve(); };
+    script.onerror = () => { script.remove(); reject(new Error('功能加载失败，请重试。')); };
+    document.head.append(script);
+  }).catch(error => { featureLoads.delete(name); throw error; });
+  featureLoads.set(name, loading);
+  return loading;
+}
+function observeFeature(section, name) {
+  let ready = false;
+  const ensure = () => loadFeature(name).then(() => { ready = true; });
+  section.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (ready || !button || button.classList.contains('section-download-btn')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    ensure().then(() => { if (button.isConnected) button.click(); }).catch(error => alert(error.message));
+  }, true);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      ensure().catch(() => {});
+    }, { rootMargin: '220px' });
+    observer.observe(section);
+  } else ensure().catch(() => {});
+}
+// @section calendar
+observeFeature(document.getElementById('section-calendar'), 'calendar');
+// @endsection
+// @section timeline
+const timelineRoot = document.getElementById('holdingTimeline');
+if (timelineRoot) observeFeature(timelineRoot, 'timeline');
+// @endsection
+function downloadSection(section) {
+  loadFeature('export').then(() => saveSectionImage(section)).catch(error => alert(error.message));
+}
+document.querySelector('.save-btn')?.addEventListener('click', () => {
+  loadFeature('export').then(() => saveReportImage()).catch(error => alert(error.message));
 });
-allocationGroups.sort((a, b) => b.pct - a.pct);
-const allocationElement = (tag, className, text) => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-};
-const allocationLabels = allocationElement('div', 'market-labels');
-const allocationBar = allocationElement('div', 'bar');
-allocationBar.setAttribute('role', 'img');
-allocationBar.setAttribute('aria-label', '各市場分组及标的占总持仓比例');
-const allocationLegend = allocationElement('div', 'legend');
-allocationRoot.append(allocationLabels, allocationBar, allocationLegend);
-let allocationSelected = null;
-const selectAllocation = name => {
-  allocationSelected = allocationSelected === name ? null : name;
-  allocationRoot.querySelectorAll('.segment').forEach(element => {
-    element.classList.toggle('active', allocationSelected === element.dataset.name);
-    element.classList.toggle('dim', !!allocationSelected && allocationSelected !== element.dataset.name);
+// ai coding: 仅持仓明细和时间线标题支持桌面双击手机双点及键盘下载不显示下载图标 2026/11/07: 13:57
+document.querySelectorAll('.section-head h2').forEach(title => {
+  const section = title.closest('.section');
+  if (['holdings', 'timeline'].includes(section.dataset.section)) {
+    title.setAttribute('role', 'button');
+    title.tabIndex = 0;
+    title.setAttribute('aria-label', title.textContent.trim() + '，双击下载图片');
+    title.addEventListener('dblclick', event => { event.preventDefault(); downloadSection(section); });
+    title.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); downloadSection(section); }
+    });
+    let lastTap = null;
+    title.addEventListener('touchend', event => {
+      if (event.touches.length || event.changedTouches.length !== 1) { lastTap = null; return; }
+      const touch = event.changedTouches[0], now = Date.now();
+      if (lastTap && now - lastTap.time < 350 && Math.hypot(touch.clientX - lastTap.x, touch.clientY - lastTap.y) < 24) {
+        event.preventDefault(); lastTap = null; downloadSection(section);
+      } else lastTap = { time: now, x: touch.clientX, y: touch.clientY };
+    }, { passive: false });
+    return;
+  }
+  if (pageConfig.section_download_buttons === false) return;
+  const downloadButton = document.createElement('button');
+  downloadButton.type = 'button';
+  downloadButton.className = 'section-download-btn';
+  downloadButton.setAttribute('aria-label', '下载' + title.textContent.trim() + '图片');
+  downloadButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  title.insertAdjacentElement('afterend', downloadButton);
+
+  downloadButton.addEventListener('click', event => {
+    event.preventDefault();
+    downloadSection(section);
   });
-  allocationRoot.querySelectorAll('.entry').forEach(element =>
-    element.setAttribute('aria-pressed', String(allocationSelected === element.dataset.name)));
-};
-allocationGroups.forEach(group => {
-  const marketName = allocationMarketNames[group.market] || group.market;
-  const label = allocationElement('div', 'market-label', marketName);
-  label.style.flex = group.pct;
-  label.append(allocationElement('span', '', group.pct.toFixed(1) + '%'));
-  allocationLabels.append(label);
-  const area = allocationElement('div', 'market-segments');
-  area.style.flex = group.pct;
-  allocationBar.append(area);
-  const list = allocationElement('div', 'market-list');
-  list.append(allocationElement('div', 'market-list-head', marketName));
-  allocationLegend.append(list);
-  // ai coding: 按最新快照仓位顺序建立稳定色序日期切换保持标的颜色不变 2026/11/06: 17:12
-  const stableNames = [...new Set(allSnapshots.slice().reverse().flatMap(snapshot => (snapshot.holdings || [])
-    .filter(row => (row.market || '其他') === group.market).slice().sort((a, b) => (b.current || 0) - (a.current || 0))
-    .map(row => row.name)).concat(group.rows.map(row => row.name)))];
-  group.rows.forEach(row => {
-    const colorIndex = stableNames.indexOf(row.name);
-    const tone = allocationTones[group.market] || { hue: 200, saturation: 10, lightness: 44, step: 7 };
-    const color = `hsl(${tone.hue} ${tone.saturation}% ${Math.min(85, tone.lightness + colorIndex * tone.step)}%)`;
-    const segment = allocationElement('div', 'segment');
-    segment.style.flex = row.value;
-    segment.style.background = color;
-    segment.dataset.name = row.name;
-    area.append(segment);
-    const entry = allocationElement('button', 'entry');
-    entry.type = 'button';
-    entry.dataset.name = row.name;
-    entry.setAttribute('aria-pressed', 'false');
-    entry.setAttribute('aria-label', `${row.name}，${marketName}，占总持仓${row.pct.toFixed(2)}%`);
-    const swatch = allocationElement('i', 'swatch');
-    swatch.style.background = color;
-    entry.append(swatch, allocationElement('span', 'name', row.name), allocationElement('span', 'pct', row.pct.toFixed(1) + '%'));
-    entry.addEventListener('click', () => selectAllocation(row.name));
-    list.append(entry);
-  });
 });
+</script>
+</body>
+</html>
+"""
 
-// ai coding: 排行按盈亏金额除以当前仓位百分数排序并绘制零仓位或缺失仓位不参与除法 2026/11/07: 13:43
-const ranked = holdings.filter(h => Number.isFinite(h.pnl)).map(h => {
-  const weight = h.pos_curr_pct;
-  const value = Number.isFinite(weight) && weight > 0 ? h.pnl / weight : null;
-  return { ...h, rankValue: Number.isFinite(value) ? value : null };
-}).sort((a, b) => {
-  if (a.rankValue == null || b.rankValue == null) return (a.rankValue == null) - (b.rankValue == null) || b.pnl - a.pnl;
-  return b.rankValue - a.rankValue || b.pnl - a.pnl;
-});
-const rankingHost = document.getElementById('chartRanking');
-rankingHost.parentElement.style.height = `${Math.max(ranked.length, 1) * 44 + 60}px`;
-const rankAbsMaxWan = Math.max(...ranked.map(h => Math.abs(h.rankValue || 0)), 1) / 10000;
-const rankTarget = rankAbsMaxWan * 1.1;
-const rankStepBase = Math.pow(10, Math.floor(Math.log10(rankTarget / 3)));
-const rankStep = [1, 2, 3, 5, 10].reduce((best, n) =>
-  Math.abs(n - rankTarget / 3 / rankStepBase) < Math.abs(best - rankTarget / 3 / rankStepBase) ? n : best, 1) * rankStepBase;
-const rankLim = Math.ceil(rankTarget / rankStep) * rankStep;
-const rankingChart = echarts.init(rankingHost);
-rankingChart.setOption({
-  animation: false,
-  textStyle: { fontFamily: FONT },
-  // ai coding: 为单位仓位盈亏轴名称预留底部空间保持现有细线圆点布局 2026/11/07: 13:43
-  grid: { left: isMobileView ? 126 : 180, right: isMobileView ? 74 : 100, top: 8, bottom: 52, containLabel: false },
-  tooltip: { show: false },
-  xAxis: {
-    type: 'value', min: -rankLim, max: rankLim, interval: rankStep,
-    name: moneyVisible ? '每1%仓位盈亏（万元）' : '', nameLocation: 'middle', nameGap: 30,
-    nameTextStyle: { color: INK3, fontSize: 10, fontFamily: FONT },
-    axisLabel: { show: moneyVisible, color: INK3, fontSize: 10, fontFamily: FONT, margin: 12,
-      formatter: value => value === 0 ? '0' : Math.abs(value) === rankLim ? value + '万' : '' },
-    splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false }
-  },
-  yAxis: {
-    type: 'category', data: ranked.map(h => h.name), inverse: true,
-    axisLine: { show: false }, axisTick: { show: false }, axisLabel: { show: false }
-  },
-  series: [{
-    type: 'custom', clip: false, silent: true,
-    // ai coding: 线段长度使用归一化盈亏但右侧金额保留实际盈亏 2026/11/07: 13:43
-    data: ranked.map((h, index) => [(h.rankValue || 0) / 10000, index]), encode: { x: 0, y: 1 },
-    renderItem(params, api) {
-      const value = api.value(0);
-      const index = api.value(1);
-      const zero = api.coord([0, index]);
-      const end = api.coord([value, index]);
-      const plot = params.coordSys;
-      const rowHeight = plot.height / Math.max(ranked.length, 1);
-      // ai coding: 归一化线段圆点仍按实际盈亏正负沿用全局深红深绿 2026/11/07: 13:43
-      const color = ranked[index].pnl > 0 ? PROFIT : ranked[index].pnl < 0 ? LOSS : INK3;
-      return { type: 'group', children: [
-        { type: 'line', shape: { x1: zero[0], y1: zero[1] - rowHeight / 2, x2: zero[0], y2: zero[1] + rowHeight / 2 }, style: { stroke: RULE, lineWidth: 1 } },
-        // ai coding: 无有效仓位的标的不画归一化线段避免将缺失值误显示为零 2026/11/07: 13:43
-        ...(!moneyVisible || ranked[index].rankValue == null ? [] : [
-          { type: 'line', shape: { x1: zero[0], y1: zero[1], x2: end[0], y2: end[1] }, style: { stroke: color, lineWidth: 1.5 } },
-          { type: 'circle', shape: { cx: end[0], cy: end[1], r: 3.5 }, style: { fill: color } }
-        ]),
-        { type: 'text', style: { x: 8, y: zero[1], text: ranked[index].name, fill: INK2,
-          font: '12px ' + FONT, width: plot.x - 20, overflow: 'break', lineHeight: 16, verticalAlign: 'middle' } },
-        { type: 'text', style: { x: api.getWidth() - 8, y: zero[1],
-          text: moneyVisible ? (ranked[index].pnl > 0 ? '+' : '') + (ranked[index].pnl / 10000).toFixed(2) + '万' : '—', fill: INK,
-          font: '12px ' + FONT, align: 'right', verticalAlign: 'middle' } }
-      ] };
-    }
-  }]
-});
 
-// ── 05 Stats grid ──
-const statsEl = document.getElementById('statsGrid');
-const statItems = [];
-statItems.push({ l: '持仓数量', v: stats.holdings_count + ' 只' });
-if (stats.max_drawdown != null) statItems.push({ l: '最大回撤', v: stats.max_drawdown.toFixed(2) + '%', cls: 'down' });
-if (stats.max_daily_return != null) statItems.push({ l: '最大日收益', v: fmtPct(stats.max_daily_return), cls: colorClass(stats.max_daily_return) });
-if (stats.min_daily_return != null) statItems.push({ l: '最大日亏损', v: fmtPct(stats.min_daily_return), cls: colorClass(stats.min_daily_return) });
-// ai coding: 标的名称与极值读数分开渲染避免跨列文字重叠 2026/11/06: 16:22
-if (stats.max_roi != null) statItems.push({ l: '最大收益率', name: stats.max_roi_name, v: fmtPct(stats.max_roi), cls: colorClass(stats.max_roi) });
-if (stats.min_roi != null) statItems.push({ l: '最小收益率', name: stats.min_roi_name, v: fmtPct(stats.min_roi), cls: colorClass(stats.min_roi) });
-if (stats.max_pnl != null) statItems.push({ l: '最大收益额', name: stats.max_pnl_name, v: fmtWan(stats.max_pnl), cls: colorClass(stats.max_pnl) });
-if (stats.min_pnl != null) statItems.push({ l: '最大亏损额', name: stats.min_pnl_name, v: fmtWan(stats.min_pnl), cls: colorClass(stats.min_pnl) });
-statItems.push({ l: '持仓收益率', v: fmtPct(summary.holdings_roi), cls: colorClass(summary.holdings_roi) });
-statItems.push({ l: '持仓收益', v: fmtWan(summary.holdings_pnl), cls: colorClass(summary.holdings_pnl) });
-
-// ai coding: 统计数值优先展示标的名称置于独立次行 2026/11/06: 16:22
-statsEl.innerHTML = statItems.map(s => `
-  <div class="stat">
-    <div class="l">${s.l}</div>
-    <div class="v ${s.cls || ''}">${s.v}</div>
-    ${s.name ? `<div class="n">${s.name}</div>` : ''}
-  </div>`).join('');
-
-// ── 06 Holdings table ──
-const totalCurrent = holdings.reduce((s, h) => s + (h.current || 0), 0);
-const tbody = document.getElementById('holdingsBody');
-const sortedHoldings = [...holdings].sort((a, b) => (b.current || 0) - (a.current || 0));
-let holdingsHtml = sortedHoldings.map(h => {
-  // ai coding: 仅对数量与现价均缺失的持仓沿用备注行格式 2026/11/27: 15:11
-  const isNote = h.current_price_raw == null && h.quantity == null;
-  const pct = totalCurrent > 0 && h.current ? (h.current / totalCurrent * 100).toFixed(1) + '%' : '—';
-  return `<tr>
-    <td>${h.market || '—'}</td>
-    <td class="name">${h.name}</td>
-    <!-- ai coding: 金额关闭时持仓成本价和现价同样隐藏数量与百分比保留 2026/11/07: 14:10 -->
-    <td>${!moneyVisible || isNote ? '—' : (h.cost_price_raw || '—')}</td>
-    <td>${moneyVisible ? (h.current_price_raw || '—') : '—'}</td>
-    <!-- ai coding: 持仓数量随金额开关隐藏解锁后恢复显示 2026/11/07: 14:18 -->
-    <td>${moneyVisible && h.quantity != null ? h.quantity.toLocaleString() : '—'}</td>
-    <td>${fmtWan(h.invested)}</td>
-    <td>${fmtWan(h.current)}</td>
-    <td class="${colorClass(h.pnl)}">${fmtWan(h.pnl)}</td>
-    <td class="${colorClass(h.roi)}">${fmtPct(h.roi)}</td>
-    <td>${pct}</td>
-  </tr>`;
-}).join('');
-
-// ai coding: 现金行使用筛选前算出的余额避免将隐藏标的市值计入现金 2026/11/27: 15:11
-const overallCur = (summary.regions && summary.regions['\u6574\u4f53'] && summary.regions['\u6574\u4f53'].current) || 0;
-const cashCurrent = latest.cash_current;
-const cashInvested = cashCurrent;  // 现金不随行情变，投入=当前（与当前一致，避免用文档旧"整体投入"算出1.5万）
-holdingsHtml += `<tr class="summary-row">
-  <td>—</td>
-  <td class="name">现金</td>
-  <td>—</td>
-  <td>—</td>
-  <td>—</td>
-  <td>${fmtWan(cashInvested)}</td>
-  <td>${fmtWan(cashCurrent)}</td>
-  <td>—</td>
-  <td>—</td>
-  <td>${overallCur !== 0 ? (cashCurrent / overallCur * 100).toFixed(1) + '%' : '—'}</td>
-</tr>`;
-
-tbody.innerHTML = holdingsHtml;
-
-// ai coding: 留白细线日历按两位有效数字格式化金额支持日月指标切换和双读数详情 2026/11/06: 17:30
-(function(){
+# ai coding: 交互代码按模块独立发布，正文保留可直接浏览的默认状态 2026/12/21: 09:33
+CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日月数据并仅在交互或范围改变时刷新 2026/12/21: 09:32
+(() => {
   const calGrid = document.getElementById('calGrid');
   const calTitle = document.getElementById('calTitle');
   const calDetail = document.getElementById('calDetail');
   const calendarSection = calGrid.closest('.section');
-  let view = 'day';
-  // ai coding: 金额隐藏时日历默认与切换均仅展示收益率 2026/11/07: 14:10
-  let metric = moneyVisible ? 'amt' : 'pct';
-  calendarSection.querySelectorAll('[data-metric="amt"]').forEach(button => { button.hidden = !moneyVisible; });
-  // ai coding: 日历直接使用数据入口归并后的交易日期与其他组件保持一致 2026/11/07: 13:19
-  const initialDate = latest.date || endDate;
-  let year = Number(initialDate.slice(0, 4));
-  let month = Number(initialDate.slice(5, 7)) - 1;
-  let selected = initialDate;
+  let view = 'day', metric = moneyVisible ? 'amt' : 'pct';
+  let year, month, selected, pnlMap, monthMap;
   const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}` + (d ? `-${String(d).padStart(2, '0')}` : '');
-  const pnlMap = {};
-  // ai coding: 日历复用统一工作日序列不再二次归并避免日期筛选与月统计口径不一致 2026/11/07: 13:19
-  const calendarSnapshots = snapshots.map(snapshot => [snapshot.date, snapshot]);
-  let previousCalendarSnapshot = null;
-  calendarSnapshots.forEach(([date, snapshot]) => {
-    const currentValue = snapshot.summary?.holdings_current;
-    if (!Number.isFinite(currentValue)) return;
-    if (previousCalendarSnapshot) {
-      const previousValue = previousCalendarSnapshot.summary.holdings_current;
-      if (previousValue > 0) {
-        pnlMap[date] = { amt: Math.round(currentValue - previousValue), pct: (currentValue - previousValue) / previousValue * 100 };
-      }
+  const moneyFormat = new Intl.NumberFormat('zh-CN', {
+    minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
+  });
+  function reset() {
+    pnlMap = {};
+    monthMap = {};
+    const lastOfMonth = {};
+    for (let i = rangeFirst; i <= rangeLast; i++) {
+      const day = data.d[i], monthKey = day.slice(0, 7);
+      lastOfMonth[monthKey] = data.o[i];
+      if (i === rangeFirst || !(data.a[i - 1] > 0) || data.a[i] == null) continue;
+      const delta = data.a[i] - data.a[i - 1], amt = Math.round(delta);
+      pnlMap[day] = { amt, pct: delta / data.a[i - 1] * 100 };
+      (monthMap[monthKey] ||= { amt: 0, pct: null }).amt += amt;
     }
-    previousCalendarSnapshot = snapshot;
-  });
-  const monthMap = {};
-  Object.entries(pnlMap).forEach(([date, value]) => {
-    const entry = monthMap[date.slice(0, 7)] ||= { amt: 0, pct: null };
-    entry.amt += value.amt;
-  });
-  Object.entries(monthMap).forEach(([date, value]) => {
-    // ai coding: 月收益率分母使用归并后的工作日快照确保跨月周末口径一致 2026/11/06: 19:47
-    const snapshot = [...calendarSnapshots].reverse().find(([day]) => day.slice(0, 7) <= date)?.[1];
-    const total = snapshot?.summary?.regions?.整体?.current;
-    value.pct = total > 0 ? value.amt / total * 100 : null;
-  });
-  // ai coding: 满一万元使用万单位小额显示数字均保留两位有效数字且不使用科学计数法 2026/11/06: 17:30
+    for (const [date, value] of Object.entries(monthMap)) {
+      const total = lastOfMonth[date];
+      value.pct = total > 0 ? value.amt / total * 100 : null;
+    }
+    year = Number(latestDate.slice(0, 4));
+    month = Number(latestDate.slice(5, 7)) - 1;
+    selected = latestDate;
+    if (!pnlMap[selected]) selectVisibleDate();
+  }
   function formatCalendarAmount(value) {
     const useWan = Math.abs(value) >= 10000;
     const number = useWan ? value / 10000 : value;
-    const formatted = value === 0 ? '0' : new Intl.NumberFormat('zh-CN', {
-      minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false
-    }).format(number);
+    const formatted = value === 0 ? '0' : moneyFormat.format(number);
     return (value > 0 ? '+' : '') + formatted + (useWan ? '万' : '');
   }
   // ai coding: 格内收益率保留一位小数避免窄屏溢出详情保留两位小数 2026/11/06: 17:31
@@ -1812,7 +1652,6 @@ tbody.innerHTML = holdingsHtml;
       if (value) {
         const text = metric === 'amt' ? formatCalendarAmount(value.amt) : formatRate(value.pct, 1);
         cell.append(make('span', 'day-value ' + colorClass(value[metric]), text));
-        cell.addEventListener('click', () => { selected = date; renderDetail(); });
       }
       // ai coding: 日历无障碍读数在金额关闭时仅报告收益率 2026/11/07: 14:12
       cell.setAttribute('aria-label', date + (value ? (moneyVisible ? `，盈亏${value.amt}元` : '') + `，收益率${formatRate(value.pct)}` : '，无记录'));
@@ -1886,128 +1725,63 @@ tbody.innerHTML = holdingsHtml;
     view = button.dataset.view; selectVisibleDate(); render();
   });
   calendarSection.querySelectorAll('.cal-metric-btn').forEach(button => button.onclick = () => { metric = button.dataset.metric; render(); });
-  if (!pnlMap[selected]) selectVisibleDate();
-  render();
-})();
-
-// ai coding: 直接根据筛选后的快照数量更新单日提示并标记供重绘清理 2026/10/09: 15:59
-if (snapshots.length === 1) {
-  const n = document.createElement('div');
-  n.className = 'notice';
-  n.dataset.rangeNotice = 'true';
-  n.textContent = '当前仅 1 天数据：综合图已展示各曲线当前取值，点击图例可单独查看；走势与回撤趋势需多日数据方能显现。每日 15:00 自动快照后逐步积累。';
-  document.querySelector('.masthead').after(n);
-}
-// ── 10 Closed positions ──
-(function(){
-  const currNames = new Set(holdings.map(h => h.name));
-  const closedMap = {};
-  snapshots.forEach(snap => {
-    snap.holdings.forEach(h => {
-      if (currNames.has(h.name)) return;
-      if (!closedMap[h.name]) {
-        closedMap[h.name] = {
-          name: h.name, first: snap.date, last: snap.date,
-          first_invested: h.invested || 0, last_current: h.current || 0,
-          first_cost: h.cost_price, last_price: h.current_price
-        };
-      } else {
-        closedMap[h.name].last = snap.date;
-        if (h.current != null) closedMap[h.name].last_current = h.current;
-        if (h.current_price != null) closedMap[h.name].last_price = h.current_price;
-      }
-    });
+  calGrid.addEventListener('click', event => {
+    const cell = event.target.closest('button[data-date]');
+    if (cell && !cell.disabled) { selected = cell.dataset.date; renderDetail(); }
   });
-  Object.values(closedMap).forEach(c => {
-    c.pnl = c.last_current - c.first_invested;
-    // 收益率优先用（卖出价-成本价）/成本价，缺失时回退投入口径
-    c.roi = (c.first_cost && c.last_price) ? ((c.last_price - c.first_cost) / c.first_cost * 100) : (c.first_invested ? (c.pnl / c.first_invested * 100) : 0);
-  });
-  const closed = Object.values(closedMap).sort((a,b) => a.pnl - b.pnl);
-  // ai coding: 使用独立隐藏状态控制空清仓图表以兼容区间切换和模块配置 2026/10/09: 15:58
-  document.querySelector('[data-section="closed"]').hidden = closed.length === 0;
-  if (closed.length === 0) return;
-  new Chart(document.getElementById('chartClosed'), {
-    type: 'bar',
-    data: {
-      labels: closed.map(c => c.name),
-      datasets: [{
-        // ai coding: 金额关闭时清仓图改画收益率保留非金额信息 2026/11/07: 14:10
-        data: closed.map(c => moneyVisible ? c.pnl / 10000 : c.roi),
-        backgroundColor: closed.map(c => c.pnl > 0 ? PROFIT : c.pnl < 0 ? LOSS : '#9a9a9a'),
-        borderRadius: 0,
-      }]
-    },
-    options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-      onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; },
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: ctx => {
-          const c = closed[ctx.dataIndex];
-          return fmtWan(c.pnl) + ' (' + fmtPct(c.roi) + ')';
-        }}}
-      },
-      scales: {
-        x: { grid: { color: RULE }, ticks: { color: INK2, font: { size: 11, family: FONT } } },
-        y: { grid: { display: false }, ticks: { color: INK, font: { size: 11, family: FONT } } }
-      }
+  reset();
+  if (moneyVisible || rangeFirst !== rawData.first || rangeLast !== rawData.last) render();
+  updateCalendar = reason => {
+    if (reason === 'range') {
+      view = 'day';
+      reset();
     }
-  });
+    metric = moneyVisible ? 'amt' : 'pct';
+    render();
+  };
 })();
+"""
 
-// ai coding: 起止日期默认今年年初至今天，完成任一日期选择后立即刷新 2026/10/09: 16:03
+EXPORT_SCRIPT = r"""// ai coding: 首次请求截图时才载入导出库，加载失败后允许重试 2026/12/21: 09:32
+let exportLibrary;
+function loadExportLibrary() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  exportLibrary ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+    script.onload = () => window.html2canvas ? resolve(window.html2canvas) : reject(new Error('图片导出组件未初始化'));
+    script.onerror = () => { script.remove(); reject(new Error('图片导出组件加载失败')); };
+    document.head.append(script);
+  }).catch(error => { exportLibrary = null; throw error; });
+  return exportLibrary;
 }
-const todayParts = new Intl.DateTimeFormat('en', {
-  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
-}).formatToParts(new Date());
-const todayValues = Object.fromEntries(todayParts.map(part => [part.type, part.value]));
-const reportToday = `${todayValues.year}-${todayValues.month}-${todayValues.day}`;
-const yearStart = todayValues.year + '-01-01';
-const dateStart = document.getElementById('dateStart');
-const dateEnd = document.getElementById('dateEnd');
-const dateFilterStatus = document.getElementById('dateFilterStatus');
-dateStart.max = reportToday;
-dateEnd.max = reportToday;
-dateStart.value = yearStart;
-dateEnd.value = reportToday;
-
-// ai coding: 输入初始化与日期变更时同步显示标准年月日格式 2026/11/06: 16:42
-function syncDateLabels(){
-  [dateStart, dateEnd].forEach(input => {
-    document.getElementById(input.id + 'Display').textContent = input.value;
-  });
-}
-function applyDateRange(){
-  syncDateLabels();
-  const startDate = dateStart.value;
-  const endDate = dateEnd.value;
-  if (!startDate || !endDate || startDate > endDate || endDate > reportToday) {
-    dateFilterStatus.textContent = '请选择有效日期：开始不得晚于结束，结束不得晚于今天。';
-    return;
-  }
-  const selectedSnapshots = allSnapshots.filter(snapshot => snapshot.date >= startDate && snapshot.date <= endDate);
-  if (!selectedSnapshots.length) {
-    dateFilterStatus.textContent = '所选区间没有快照，请调整日期；当前保留上次有效区间的报告。';
-    return;
-  }
-  dateFilterStatus.textContent = '';
-  renderReport(selectedSnapshots, endDate);
-}
-[dateStart, dateEnd].forEach(input => input.addEventListener('change', applyDateRange));
-applyDateRange();
-
-</script>
-<script>
 async function downloadElementAsPng(element, filename, horizontalPadding = 0, verticalPadding = 0){
+  const capture = await loadExportLibrary();
+  const children = [...element.querySelectorAll('.section[data-section="calendar"], #holdingTimeline')];
+  await Promise.all(children.map(child => loadFeature(child.id === 'holdingTimeline' ? 'timeline' : 'calendar')));
+  if (element.id === 'section-timeline' || element.id === 'page') {
+    document.getElementById('holdingTimeline')?.dispatchEvent(new Event('timelineexport'));
+  }
+  resizeSectionCharts(element);
   const renderScale = 2;
-  const canvas = await html2canvas(element, {
+  const canvas = await capture(element, {
     scale: renderScale,
     useCORS: true,
     backgroundColor: '#ffffff',
     // ai coding: 截图副本解除祖先横向裁切并展开时间线避免滚动区域外内容丢失 2026/11/07: 14:01
     windowWidth: Math.max(document.documentElement.clientWidth, element.scrollWidth),
-    onclone(clonedDocument, clonedElement) {
+    async onclone(clonedDocument, clonedElement) {
+      // ai coding: 本地文件导出使用导出模块自带的缩略图，避免 file 源污染画布 2026/12/21: 09:37
+      if (location.protocol === 'file:') {
+        const previews = [...clonedElement.querySelectorAll('.ht-picture-preview img[src]')];
+        for (const image of previews) {
+          const filename = new URL(image.src).pathname.split('/').pop();
+          if (exportThumbnails[filename]) {
+            image.src = 'data:image/webp;base64,' + exportThumbnails[filename];
+            await image.decode().catch(() => {});
+          }
+        }
+      }
       if (!element.classList.contains('section-export-mode')) return;
       for (let ancestor = clonedElement.parentElement; ancestor; ancestor = ancestor.parentElement) {
         ancestor.style.setProperty('overflow', 'visible', 'important');
@@ -2048,39 +1822,35 @@ function waitForExportLayout(){
   });
 }
 
-function resizeSectionCharts(section){
-  // ai coding: 板块导出图片时同步触发 ECharts 折线图重排尺寸 2026/11/06: 14:48
-  section.querySelectorAll('.echarts-host').forEach(el => {
-    const inst = echarts.getInstanceByDom(el);
-    if (inst) inst.resize();
-  });
-  if (typeof Chart === 'undefined' || typeof Chart.getChart !== 'function') return;
-  section.querySelectorAll('canvas').forEach(canvas => {
-    const chart = Chart.getChart(canvas);
-    if (chart) chart.resize();
+// ai coding: 截图前同步准备尚未滚动到的原生图表 2026/12/21: 09:32
+function resizeSectionCharts(section) {
+  lineCharts.forEach((chart, host) => {
+    if (section.contains(host)) chart.ensure()?.measureAndDraw();
   });
 }
 
-async function saveAsImage(){
+async function saveReportImage(){
   const btn = document.querySelector('.save-btn');
-  btn.textContent = 'SAVING...';
+  btn.textContent = '保存中…';
   btn.disabled = true;
   try {
     await downloadElementAsPng(
       document.getElementById('page'),
-      'portfolio_' + (latest.date || 'report') + '.png',
+      'portfolio_' + (latestDate || 'report') + '.png',
       24,
       48
     );
+  } catch (error) {
+    alert(error.message);
   } finally {
-    btn.textContent = 'SAVE AS PNG';
+    btn.textContent = '保存图片';
     btn.disabled = false;
   }
 }
 
 // ai coding: 复用整容器导出流程展开滚动内容保存后恢复布局滚动位置并阻止重复下载 2026/11/07: 13:57
 const exportingSections = new WeakSet();
-async function downloadSection(section) {
+async function saveSectionImage(section) {
   if (!section || exportingSections.has(section)) return;
   exportingSections.add(section);
   const originalCursor = document.body.style.cursor;
@@ -2105,7 +1875,9 @@ async function downloadSection(section) {
     await waitForExportLayout();
     // ai coding: 持仓明细与时间线导出图片上下各增加六像素留白 2026/11/07: 14:00
     const verticalPadding = ['holdings', 'timeline'].includes(section.dataset.section) ? 6 : 0;
-    await downloadElementAsPng(section, 'portfolio_' + section.dataset.section + '_' + (latest.date || 'report') + '.png', 16, verticalPadding);
+    await downloadElementAsPng(section, 'portfolio_' + section.dataset.section + '_' + (latestDate || 'report') + '.png', 16, verticalPadding);
+  } catch (error) {
+    alert(error.message);
   } finally {
     section.classList.remove('section-export-mode');
     // ai coding: 导出结束恢复时间线按容器比例缩放 2026/11/23: 17:03
@@ -2119,162 +1891,452 @@ async function downloadSection(section) {
     exportingSections.delete(section);
   }
 }
-// ai coding: 仅持仓明细和时间线标题支持桌面双击手机双点及键盘下载不显示下载图标 2026/11/07: 13:57
-document.querySelectorAll('.section-head h2').forEach(title => {
-  const section = title.closest('.section');
-  if (['holdings', 'timeline'].includes(section.dataset.section)) {
-    title.setAttribute('role', 'button');
-    title.tabIndex = 0;
-    title.setAttribute('aria-label', title.textContent.trim() + '，双击下载图片');
-    title.addEventListener('dblclick', event => { event.preventDefault(); downloadSection(section); });
-    title.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); downloadSection(section); }
-    });
-    let lastTap = null;
-    title.addEventListener('touchend', event => {
-      if (event.touches.length || event.changedTouches.length !== 1) { lastTap = null; return; }
-      const touch = event.changedTouches[0], now = Date.now();
-      if (lastTap && now - lastTap.time < 350 && Math.hypot(touch.clientX - lastTap.x, touch.clientY - lastTap.y) < 24) {
-        event.preventDefault(); lastTap = null; downloadSection(section);
-      } else lastTap = { time: now, x: touch.clientX, y: touch.clientY };
-    }, { passive: false });
-    return;
-  }
-  if (pageConfig.section_download_buttons === false) return;
-  const downloadButton = document.createElement('button');
-  downloadButton.type = 'button';
-  downloadButton.className = 'section-download-btn';
-  downloadButton.setAttribute('aria-label', '下载' + title.textContent.trim() + '图片');
-  downloadButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  title.insertAdjacentElement('afterend', downloadButton);
-
-  downloadButton.addEventListener('click', event => {
-    event.preventDefault();
-    downloadSection(section);
-  });
-});
-</script>
-<script>
-// ── Annual Returns Table ──
-(function() {
-  const arData = (stats.annual_returns || []);
-  if (arData.length === 0) return;
-  const tbody = document.getElementById('annualReturnsBody');
-  const tfoot = document.getElementById('annualReturnsFoot');
-  const theadTr = document.querySelector('#annualReturnsTable thead tr');
-  if (!tbody) return;
-
-  const benchmarks = stats.benchmarks || {};
-  const benchNames = Object.keys(benchmarks);
-  const showBench = benchNames.length > 0;
-
-  // Add benchmark header columns
-  if (showBench && theadTr) {
-    benchNames.forEach(name => {
-      const th = document.createElement('th');
-      th.style.textAlign = 'center';
-      th.textContent = name;
-      theadTr.appendChild(th);
-    });
-  }
-
-  let nav = 1.0;
-  arData.forEach(d => {
-    nav *= (1 + d.return / 100);
-    const color = d.return >= 0 ? PROFIT : LOSS;
-    const yearLabel = d.type === 'current' ? d.year + ' (YTD)' : String(d.year);
-    let html = '<td>' + yearLabel + '</td>'
-      + '<td style="text-align:center">' + nav.toFixed(4) + '</td>'
-      + '<td style="text-align:center;color:' + color + ';font-weight:600;">' + (d.return >= 0 ? '+' : '') + d.return.toFixed(2) + '%</td>';
-    if (showBench) {
-      benchNames.forEach(name => {
-        const bench = benchmarks[name];
-        const entry = bench.data.find(b => b.year === d.year);
-        if (entry) {
-          const c = entry.return >= 0 ? PROFIT : LOSS;
-          html += '<td style="text-align:center;color:' + c + ';">' + (entry.return >= 0 ? '+' : '') + entry.return.toFixed(2) + '%</td>';
-        } else {
-          html += '<td style="text-align:center;">—</td>';
-        }
-      });
-    }
-    const tr = document.createElement('tr');
-    tr.innerHTML = html;
-    tbody.appendChild(tr);
-  });
-  // CAGR row
-  const cagr = stats.annual_cagr;
-  if (cagr != null) {
-    const color = cagr >= 0 ? PROFIT : LOSS;
-    let html = '<td style="font-weight:700;padding:11px 16px;white-space:nowrap;">整体</td>'
-      + '<td style="text-align:center;font-weight:600;padding:8px;">' + (stats.annual_cumulative_nav || 0).toFixed(4) + '</td>'
-      + '<td style="text-align:center;padding:8px;color:' + color + ';font-weight:700;">' + (cagr >= 0 ? '+' : '') + cagr.toFixed(2) + '%</td>';
-    if (showBench) {
-      benchNames.forEach(name => {
-        const b = benchmarks[name];
-        if (b.cagr != null) {
-          const c = b.cagr >= 0 ? PROFIT : LOSS;
-          html += '<td style="text-align:center;padding:8px 16px;color:' + c + ';font-weight:700;">' + (b.cagr >= 0 ? '+' : '') + b.cagr.toFixed(2) + '%</td>';
-        } else {
-          html += '<td style="text-align:center;padding:8px 16px;">—</td>';
-        }
-      });
-    }
-    const tr = document.createElement('tr');
-    // ai coding: 汇总行分隔线统一由表格细线样式控制 2026/11/06: 18:27
-    tr.innerHTML = html;
-    if (tfoot) tfoot.appendChild(tr);
-  }
-})();
-</script>
-<script>
-// ai coding: 按配置将章节追加到页眉之后而不再以顶部更新时间作为插入锚点 2026/10/09: 15:58
-// Apply config: order sections exactly as listed, then hide disabled sections.
-if (pageConfig && pageConfig.sections) {
-  const page = document.getElementById('page');
-  const allSections = Array.from(document.querySelectorAll('.section[data-section]'));
-  const configuredSections = Object.keys(pageConfig.sections)
-    .map(id => document.querySelector('[data-section="' + id + '"]'))
-    .filter(Boolean);
-  const configuredSet = new Set(configuredSections);
-  const orderedSections = configuredSections.concat(
-    allSections.filter(section => !configuredSet.has(section))
-  );
-
-  if (page) {
-    orderedSections.forEach(section => page.appendChild(section));
-  }
-
-  orderedSections.forEach(section => {
-    const id = section.dataset.section;
-    if (Object.prototype.hasOwnProperty.call(pageConfig.sections, id)) {
-      section.style.display = pageConfig.sections[id] ? '' : 'none';
-    }
-  });
-
-  let visibleIndex = 1;
-  orderedSections.forEach(section => {
-    if (section.style.display === 'none') return;
-    const index = section.querySelector('.section-head .idx');
-    if (index) index.textContent = String(visibleIndex).padStart(2, '0');
-    visibleIndex += 1;
-  });
-}
-if (pageConfig && !pageConfig.save_button) {
-  const btn = document.querySelector('.save-btn');
-  if (btn) btn.style.display = 'none';
-}
-</script>
-</body>
-</html>
 """
 
 
-# ai coding: 导出各日期的非零持仓并按原始持仓市值计算现金余额 2026/11/27: 15:11
-def snapshot_for_report(snapshot):
-    overall_current = snapshot.get("summary", {}).get("regions", {}).get("整体", {}).get("current") or 0
-    total_current = sum(holding.get("current") or 0 for holding in snapshot.get("holdings", []))
-    return dict(snapshot, holdings=holdings_for_report(snapshot), cash_current=overall_current - total_current)
+# ai coding: 集中生成金额遮罩与静态概览、持仓、结构和排行模块 2026/12/21: 09:32
+REGION_NAMES = {"HK": "港股", "US": "美股", "CN": "A股"}
+REGION_TONES = {"HK": (161, 21, 47, 7), "US": (205, 12, 36, 8), "CN": (36, 12, 42, 7)}
+
+
+def escaped(value):
+    return escape(str(value))
+
+
+def money_text(value):
+    if value == "—":
+        return value
+    return f'<span class="money-value">{escaped(value)}</span><span class="money-mask">—</span>'
+
+
+def number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def tone(value):
+    return "up" if number(value) and value > 0 else "down" if number(value) and value < 0 else ""
+
+
+def report_rate(value, precision=2):
+    if not number(value):
+        return "—"
+    sign = "+" if value > 0 else ""
+    return f"{sign}{value:.{precision}f}%"
+
+
+def overall_current(snapshot):
+    return snapshot["summary"].get("regions", {}).get("整体", {}).get("current")
+
+
+def overview_html(snapshot, max_dd):
+    summary = snapshot["summary"]
+    assets = overall_current(snapshot)
+    pnl, roi = summary.get("total_pnl"), summary.get("total_roi")
+    return "".join(
+        f'<div class="cell"><div class="num">{name}</div><div class="val {color}"{attr}>{value}</div></div>'
+        for name, value, color, attr in (
+            ("持仓总资产", money_text(fmt_wan(assets if assets is not None else summary.get("holdings_current"))), "", ""),
+            ("区间收益", money_text(fmt_wan(pnl)), tone(pnl), ""),
+            ("区间收益率", report_rate(roi), tone(roi), ""),
+            ("最大回撤", f"{max_dd:.2f}%" if max_dd is not None else "—", "down", ' id="overviewDrawdown"'),
+        )
+    )
+
+
+def holdings_html(snapshot, holdings):
+    total = sum(h.get("current") or 0 for h in holdings)
+    rows = []
+    for h in sorted(holdings, key=lambda h: h.get("current") or 0, reverse=True):
+        amount = h.get("current") or 0
+        quantity = h.get("quantity")
+        display_quantity = f"{quantity:,.3f}".rstrip("0").rstrip(".") if number(quantity) else "—"
+        is_note = quantity is None and h.get("current_price_raw") is None
+        rows.append(
+            f'<tr><td>{escaped(h.get("market") or "—")}</td><td class="name">{escaped(h["name"])}</td>'
+            f'<td>{money_text("—" if is_note else h.get("cost_price_raw") or "—")}</td>'
+            f'<td>{money_text(h.get("current_price_raw") or "—")}</td>'
+            f'<td>{money_text(display_quantity)}</td>'
+            f'<td>{money_text(fmt_wan(h.get("invested")))}</td><td>{money_text(fmt_wan(h.get("current")))}</td>'
+            f'<td class="{tone(h.get("pnl"))}">{money_text(fmt_wan(h.get("pnl")))}</td>'
+            f'<td class="{tone(h.get("roi"))}">{report_rate(h.get("roi"))}</td>'
+            f'<td>{f"{amount / total * 100:.1f}%" if total > 0 and amount else "—"}</td></tr>'
+        )
+    assets = overall_current(snapshot) or 0
+    cash = assets - sum(h.get("current") or 0 for h in snapshot.get("holdings", []))
+    cash_html = money_text(fmt_wan(cash))
+    rows.append(
+        '<tr class="summary-row"><td>—</td><td class="name">现金</td><td>—</td><td>—</td><td>—</td>'
+        f'<td>{cash_html}</td><td>{cash_html}</td><td>—</td><td>—</td>'
+        f'<td>{f"{cash / assets * 100:.1f}%" if assets else "—"}</td></tr>'
+    )
+    return "".join(rows)
+
+
+def allocation_color_order(snapshots):
+    order = {}
+    for snapshot in reversed(snapshots):
+        for h in sorted(holdings_for_report(snapshot), key=lambda h: h.get("current") or 0, reverse=True):
+            market = h.get("market") or "其他"
+            order.setdefault(market, {}).setdefault(h["name"], None)
+    return {market: list(names) for market, names in order.items()}
+
+
+def allocation_html(holdings, order):
+    groups = {}
+    for h in sorted(holdings, key=lambda h: h.get("current") or 0, reverse=True):
+        if number(h.get("current")) and h["current"] > 0:
+            groups.setdefault(h.get("market") or "其他", []).append(h)
+    sizes = {market: sum(h["current"] for h in rows) for market, rows in groups.items()}
+    total = sum(sizes.values())
+    labels, bars, legends = [], [], []
+    for market in sorted(groups, key=sizes.get, reverse=True):
+        share = sizes[market] / total * 100
+        label = escaped(REGION_NAMES.get(market, market))
+        labels.append(f'<div class="market-label" style="flex:{share:.5f}">{label}<span>{share:.1f}%</span></div>')
+        hue, saturation, light, step = REGION_TONES.get(market, (200, 10, 44, 7))
+        market_bars, entries = [], []
+        for row in groups[market]:
+            name = escaped(row["name"])
+            part = row["current"] / total * 100
+            level = min(85, light + order[market].index(row["name"]) * step)
+            color = f"hsl({hue} {saturation}% {level}%)"
+            market_bars.append(f'<i class="segment" data-name="{name}" style="flex:{row["current"]};background:{color}"></i>')
+            entries.append(
+                f'<button class="entry" type="button" data-name="{name}" aria-pressed="false" '
+                f'aria-label="{name}，{label}，占总持仓{part:.2f}%"><i class="swatch" style="background:{color}"></i>'
+                f'<span class="name">{name}</span><span class="pct">{part:.1f}%</span></button>'
+            )
+        bars.append(f'<div class="market-segments" style="flex:{share:.5f}">{"".join(market_bars)}</div>')
+        legends.append(f'<div class="market-list"><div class="market-list-head">{label}</div>{"".join(entries)}</div>')
+    return (f'<div class="market-labels">{"".join(labels)}</div>'
+            f'<div class="bar" role="img" aria-label="各市场及标的占总持仓比例">{"".join(bars)}</div>'
+            f'<div class="legend">{"".join(legends)}</div>')
+
+
+def ranking_html(holdings):
+    ranked = []
+    for h in holdings:
+        pnl, weight = h.get("pnl"), h.get("pos_curr_pct")
+        if number(pnl):
+            ranked.append((h, pnl / weight if number(weight) and weight > 0 else None))
+    ranked.sort(key=lambda item: (item[1] is None, -(item[1] or 0), -item[0]["pnl"]))
+    target = max((abs(value or 0) / 10000 for _, value in ranked), default=0.0001) * 1.1
+    target = max(target, 0.0001)
+    base = 10 ** math.floor(math.log10(target / 3))
+    step = min((1, 2, 3, 5, 10), key=lambda n: abs(n - target / 3 / base)) * base
+    limit = math.ceil(target / step) * step
+    rows = []
+    for h, value in ranked:
+        line = ""
+        if value is not None:
+            end = 50 + value / 10000 / limit * 50
+            line = (f'<i class="rank-line money-value {tone(h["pnl"])}" '
+                    f'style="--left:{min(50, end):.3f}%;--span:{abs(end - 50):.3f}%;--end:{end:.3f}%"></i>')
+        rows.append(f'<div class="rank-row"><span>{escaped(h["name"])}</span><div class="rank-plot">{line}</div>'
+                    f'<span>{money_text(f"{h["pnl"] / 10000:+.2f}万" if h["pnl"] else "0.00万")}</span></div>')
+    if ranked:
+        rows.append(f'<div class="rank-row money-value rank-axis"><span></span><div><span>{-limit:g}万</span><span>0</span><span>{limit:g}万</span>'
+                    '<span>每1%仓位盈亏（万元）</span></div><span></span></div>')
+    return "".join(rows)
+
+
+# ai coding: 生成盈亏日历默认月份与年化表的首帧内容 2026/12/21: 09:32
+def initial_calendar(snapshots):
+    selected = datetime.fromisoformat(snapshots[-1]["date"]).date()
+    daily = {}
+    for previous, snapshot in zip(snapshots, snapshots[1:]):
+        old, new = previous["summary"]["holdings_current"], snapshot["summary"]["holdings_current"]
+        if old > 0:
+            daily[snapshot["date"]] = (new - old) / old * 100
+    if selected.isoformat() not in daily:
+        dates = [key for key in daily if key.startswith(selected.isoformat()[:7])]
+        selected = datetime.fromisoformat(dates[-1]).date() if dates else selected.replace(day=1)
+    year, month = selected.year, selected.month
+    grid = [f'<div class="cal-cell weekday">{day}</div>' for day in "一二三四五"]
+    for week in calendar.Calendar().monthdatescalendar(year, month):
+        for day in week[:5]:
+            if day.month != month:
+                grid.append('<div class="cal-cell"></div>')
+                continue
+            key = day.isoformat()
+            rate = daily.get(key)
+            detail = f"，收益率{report_rate(rate)}" if rate is not None else "，无记录"
+            value = f'<span class="day-value {tone(rate)}">{report_rate(rate, 1)}</span>' if rate is not None else ""
+            disabled = ' disabled' if rate is None else ''
+            pressed = str(day == selected and rate is not None).lower()
+            grid.append(f'<button class="cal-cell" type="button" data-date="{key}" aria-pressed="{pressed}"'
+                        f'{disabled} aria-label="{key}{detail}"><span class="day-num">{day.day}</span>{value}</button>')
+    rate = daily.get(selected.isoformat())
+    return {
+        "__CALENDAR_TITLE__": f"{year}年{month}月",
+        "__CALENDAR_GRID__": "".join(grid),
+        "__CALENDAR_DETAIL__": f'<span class="cal-detail-date">{selected}</span><span class="cal-detail-values">'
+                               f'<span>—</span><span class="{tone(rate)}">{report_rate(rate)}</span></span>',
+    }
+
+
+def annual_markup(stats):
+    annual = stats["annual_returns"]
+    benchmarks = stats.get("benchmarks", {}) if annual else {}
+    header = "".join(f'<th style="text-align:center">{escaped(name)}</th>' for name in benchmarks)
+    values = [{entry["year"]: entry["return"] for entry in b["data"]} for b in benchmarks.values()]
+
+    def rate_cell(value):
+        color = "up" if value is not None and value >= 0 else tone(value)
+        text = ("+0.00%" if value == 0 else report_rate(value))
+        return f'<td class="{color}">{text}</td>'
+
+    nav, rows = 1.0, []
+    for entry in annual:
+        year, rate = entry["year"], entry["return"]
+        nav *= 1 + rate / 100
+        suffix = " (YTD)" if entry["type"] == "current" else ""
+        row = f"<tr><td>{year}{suffix}</td><td>{nav:.4f}</td>{rate_cell(rate)}"
+        rows.append(row + "".join(rate_cell(series.get(year)) for series in values) + "</tr>")
+    cagr = stats.get("annual_cagr")
+    foot = "" if cagr is None else (
+        f'<tr><td>整体</td><td>{stats.get("annual_cumulative_nav", 0):.4f}</td>{rate_cell(cagr)}'
+        + "".join(rate_cell(b["cagr"]) for b in benchmarks.values()) + "</tr>"
+    )
+    return {"__ANNUAL_HEAD__": header, "__ANNUAL_BODY__": "".join(rows), "__ANNUAL_FOOT__": foot}
+
+
+# ai coding: 预绘默认曲线并在整页正文保留可直接使用的读数和图例 2026/12/21: 09:32
+def line_preview(dates, values, title, label, color, padding=None, grid=False, area=False):
+    points = [(i, value) for i, value in enumerate(values) if number(value)]
+    reading = dates[-1]
+    marks = ""
+    if points:
+        minimum = min(points, key=lambda point: point[1])
+        maximum = max(points, key=lambda point: point[1])
+        low, high = minimum[1], maximum[1]
+        pad = padding or (high - low or abs(high) or 1) * .08
+        segments, previous = [], -2
+        for index, value in points:
+            x = index * 400 / (len(values) - 1) if len(values) > 1 else 200
+            y = 6 + (high + pad - value) / (high - low + 2 * pad) * 86
+            segments.append(f'{"M" if index != previous + 1 else "L"}{x:.1f},{y:.1f}')
+            previous = index
+        marks = f'<path d="{"".join(segments)}" fill="none" stroke="{color}" vector-effect="non-scaling-stroke" stroke-width="1.4"/>'
+        read_index = minimum[0] if area else len(values) - 1
+        reading = dates[read_index]
+        if number(values[read_index]):
+            reading += f"　{label} {values[read_index]:.2f}%"
+    if grid:
+        marks = '<path d="M0 6H400M0 28H400M0 49H400M0 71H400M0 92H400" stroke="#eae8e4" vector-effect="non-scaling-stroke"/>' + marks
+    legend = '' if area else f'<button type="button" aria-pressed="true" style="--line:{color}">{label}</button>'
+    return (
+        f'<div class="line-reading">{reading}</div><div class="line-legend">{legend}</div>'
+        f'<div class="line-plot" tabindex="0" role="group" aria-label="{title}">'
+        f'<svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none">{marks}</svg>'
+        f'<span class="line-dates"><span>{dates[0][5:].replace("-", "/")}</span><span>{dates[-1][5:].replace("-", "/")}</span></span>'
+        '</div>'
+    )
+
+
+# ai coding: 由配置编译章节顺序、可见性和左右边距 2026/12/21: 09:32
+def component_styles(config, sections):
+    def valid(value):
+        return number(value) and value >= 0
+
+    ratios = config.get("component_margin_ratio") or {}
+    if not isinstance(ratios, dict):
+        ratios = {}
+    inner, outer = ratios.get("inner"), ratios.get("outer")
+    if valid(inner) and valid(outer) and max(inner, outer):
+        scale = max(inner, outer)
+        ratio = (inner / scale) / (inner / scale + outer / scale)
+    else:
+        ratio = 0.4
+    margins = config.get("component_margins") or {}
+    if not isinstance(margins, dict):
+        margins = {}
+    groups = {}
+    for name in sections:
+        value = margins.get(name)
+        groups.setdefault(value if valid(value) else 0, []).append(f"#section-{name}")
+    styles = []
+    for margin, selectors in groups.items():
+        styles.append(f'{",".join(selectors)}{{--section-in:{margin * ratio:g}px;--section-out:{margin * (1 - ratio):g}px;}}')
+    if config.get("date_filter") is not False and valid(margins.get("date_filter")):
+        margin = margins["date_filter"]
+        styles.append(f'.date-filter{{margin-inline:{margin:g}px;width:calc(100% - {2 * margin:g}px)}}')
+    return "".join(styles)
+
+
+def section_template(config):
+    header, rest = HTML_TEMPLATE.split("<!-- sections -->", 1)
+    content, footer = rest.split("<!-- /sections -->", 1)
+    fragments = re.split(r'^<!-- section:([a-z_]+) -->\n', content, flags=re.M)
+    sections = dict(zip(fragments[1::2], fragments[2::2]))
+    switches = config.get("sections", {})
+    if not isinstance(switches, dict):
+        switches = {}
+    order = dict.fromkeys([*switches, *sections])
+    enabled = [name for name in order if name in sections and switches.get(name, True)]
+    output = [header]
+    if config.get("date_filter") is False:
+        output[0] = re.sub(r'<!-- date-filter -->.*?<!-- /date-filter -->', '', header, flags=re.S)
+    elif not config.get("save_button", True):
+        output[0] = re.sub(r'  <button class="save-btn"[^\n]+\n', '', header)
+    if "overview" not in enabled:
+        output[0] = re.sub(r'<dialog class="money-dialog".*?</dialog>', '', output[0])
+        output[0] = output[0].replace('<body>', '<body>\n<time hidden datetime="__GENERATED_AT_ISO__">__GENERATED_AT__</time>')
+    for index, name in enumerate(enabled, 1):
+        fragment = sections[name].replace('class="section"', f'class="section" id="section-{name}"', 1)
+        output.append(re.sub(r'<span class="idx">\d+</span>', f'<span class="idx">{index:02d}</span>', fragment, count=1))
+    output.append(footer)
+    return "".join(output), enabled
+
+
+# ai coding: 内联数据使用紧凑列式编码并防止数据终止脚本标签 2026/12/21: 09:32
+def compact_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+
+
+def report_columns(snapshots, enabled):
+    summaries = [s["summary"] for s in snapshots]
+    columns = {"d": [s["date"] for s in snapshots]}
+    fields = {"a": "holdings_current", "p": "total_pnl", "r": "total_roi", "w": "holdings_pos_curr_pct"}
+    used = set()
+    if "summary" in enabled:
+        used.update("apr")
+    if "position" in enabled:
+        used.add("w")
+    if "calendar" in enabled:
+        used.add("a")
+    for short, field in fields.items():
+        if short in used:
+            columns[short] = [summary[field] if number(summary.get(field)) else None for summary in summaries]
+    if any(name in enabled for name in ("overview", "calendar", "drawdown", "stats")):
+        columns["o"] = [overall_current(s) if number(overall_current(s)) else None for s in snapshots]
+    # ai coding: 收益曲线只存绘图所需精度，单独保留最新原始盈亏供部署校验 2026/12/21: 09:36
+    if "p" in columns:
+        columns["p"] = [round(value / 10000, 2) if value is not None else None for value in columns["p"]]
+    latest_pnl = summaries[-1].get("total_pnl")
+    columns["total_pnl"] = latest_pnl if number(latest_pnl) else None
+    return columns
+
+
+# ai coding: 生成静态统计摘要与清仓横条，可选历史只保留计算所需字段 2026/12/21: 09:32
+def stats_markup(snapshot, stats):
+    def stat(label, value, cls="", name=None, attrs=""):
+        caption = f'<div class="n">{escaped(name)}</div>' if name else ""
+        return f'<div class="stat"{attrs}><div class="l">{label}</div><div class="v {cls}">{value}</div>{caption}</div>'
+
+    output = [stat("持仓数量", f'{stats["holdings_count"]} 只')]
+    drawdown = stats.get("max_drawdown")
+    output.append(stat("最大回撤", report_rate(drawdown), "down", attrs=' data-stat-drawdown' + (" hidden" if drawdown is None else "")))
+    for label, key, side in (("最大日收益", "max_daily_return", "max"), ("最大日亏损", "min_daily_return", "min")):
+        value = stats.get(key)
+        output.append(stat(label, report_rate(value), tone(value), attrs=f' data-range-stat="{side}"' + (" hidden" if value is None else "")))
+    for label, key in (("最大收益率", "max_roi"), ("最小收益率", "min_roi"),
+                       ("最大收益额", "max_pnl"), ("最大亏损额", "min_pnl")):
+        value = stats.get(key)
+        if value is not None:
+            text = report_rate(value) if key.endswith("roi") else money_text(fmt_wan(value))
+            output.append(stat(label, text, tone(value), stats.get(key + "_name")))
+    summary = snapshot["summary"]
+    pnl, roi = summary.get("holdings_pnl"), summary.get("holdings_roi")
+    output.append(stat("持仓收益率", report_rate(roi), tone(roi)))
+    output.append(stat("持仓收益", money_text(fmt_wan(pnl)), tone(pnl)))
+    return "".join(output)
+
+
+def closed_holdings(snapshots):
+    keys = ("name", "invested", "current", "cost_price", "current_price")
+    return [[tuple(h.get(key) for key in keys) for h in holdings_for_report(s)] for s in snapshots]
+
+
+def closed_markup(snapshots):
+    current = {row[0] for row in snapshots[-1]}
+    positions = {}
+    for snapshot in snapshots:
+        for name, invested, value, cost, price in snapshot:
+            if name in current:
+                continue
+            initial = positions.setdefault(name, [invested or 0, value or 0, cost, price])
+            if value is not None:
+                initial[1] = value
+            if price is not None:
+                initial[3] = price
+    data = []
+    for name, (invested, value, cost_price, last_price) in positions.items():
+        pnl = value - invested
+        roi = ((last_price - cost_price) / cost_price * 100 if cost_price and last_price else
+               pnl / invested * 100 if invested else 0)
+        data.append((name, pnl, roi))
+    limit_pnl = max(1, max((abs(pnl) for _, pnl, _ in data), default=0))
+    limit_roi = max(1, max((abs(roi) for _, _, roi in data), default=0))
+    rows = []
+    for name, pnl, roi in sorted(data, key=lambda row: row[1]):
+        plots = []
+        for value, limit, text, cls in ((pnl, limit_pnl, f"{pnl / 10000:.2f}万", "money-value"),
+                                        (roi, limit_roi, report_rate(roi), "money-mask")):
+            width = abs(value) / limit * 50
+            left = 50 - width if value < 0 else 50
+            plots.append(f'<div class="rank-plot {cls}"><i class="closed-bar" style="--left:{left:.3f}%;--span:{width:.3f}%"></i></div>'
+                         f'<span class="{cls}">{text}</span>')
+        rows.append(f'<div class="closed-row {tone(pnl)}"><span>{escaped(name)}</span>{"".join(plots)}</div>')
+    return "".join(rows)
+
+
+def position_fragments(snapshot, stats, sections, color_order):
+    holdings = holdings_for_report(snapshot)
+    fragments = {}
+    if "overview" in sections:
+        fragments["strip"] = overview_html(snapshot, stats.get("max_drawdown"))
+    if "holdings" in sections:
+        fragments["holdingsBody"] = holdings_html(snapshot, holdings)
+    if "allocation" in sections:
+        fragments["portfolioAllocation"] = allocation_html(holdings, color_order)
+    if "ranking" in sections:
+        fragments["chartRanking"] = ranking_html(holdings)
+    if "stats" in sections:
+        fragments["statsGrid"] = stats_markup(snapshot, stats)
+    return fragments
+
+
+# ai coding: 可选日期筛选首次改动时才载入历史，供 HTTP 与本地文件共用 2026/12/21: 09:32
+HISTORY_NAME = r"portfolio-history-[0-9a-f]{16}\.js"
+
+
+def write_history(snapshots, enabled, color_order, directory):
+    history = {"fragments": [position_fragments(s, calculate_stats([s]) if "stats" in enabled else {},
+                                                enabled, color_order) for s in snapshots]}
+    if "closed" in enabled:
+        history["closed"] = closed_holdings(snapshots)
+    content = ("window.portfolioHistory=" + compact_json(history) + ";").encode()
+    name = f"portfolio-history-{sha256(content).hexdigest()[:16]}.js"
+    if not (directory / name).is_file():
+        write_asset(directory / name, content)
+    return name
+
+
+# ai coding: 按脚本内容命名交互资源，保持缓存可复用 2026/12/21: 09:33
+FEATURE_NAME = r"portfolio-(?:calendar|timeline|export)-[0-9a-f]{16}\.js"
+
+
+def write_feature(directory, name, source):
+    content = optimize_template(source, ()).strip().encode()
+    filename = f"portfolio-{name}-{sha256(content).hexdigest()[:16]}.js"
+    if not (directory / filename).is_file():
+        write_asset(directory / filename, content)
+    return filename
+
+
+# ai coding: 紧凑输出模板并剔除未启用模块涉及的脚本 2026/12/21: 09:32
+def optimize_template(template, enabled):
+    section = re.compile(r'^ *// @section ([a-z_]+)\n((?:(?!^ *// @section ).)*?)^ *// @endsection\n', re.M | re.S)
+    while section.search(template):
+        template = section.sub(lambda match: match[2] if match[1] in enabled else "", template)
+    template = re.sub(r'<!--.*?-->', '', template, flags=re.S)
+    template = re.sub(r'/\*.*?\*/', '', template, flags=re.S)
+    template = re.sub(r'^\s*//[^\n]*\n', '', template, flags=re.M)
+    template = re.sub(r'[ \t]+(?=\n)', '', template)
+    template = re.sub(r'\n[ \t]*', '\n', template)
+    return re.sub(r'<style>(.*?)</style>', lambda match: '<style>' + match[1].replace('\n', '') + '</style>',
+                  template, flags=re.S)
 
 
 # ai coding: 时间线隐藏最近已归零且尚未记录清仓日期的交易 2026/11/27: 15:11
@@ -2293,111 +2355,170 @@ def filter_timeline_trades(trades, snapshots):
     ]
 
 
-def generate_report(snapshots, stats):
-    """生成 HTML 报告"""
-    # ai coding: 将筛选后的各日期持仓用于整个网页 2026/11/27: 15:11
-    data_json = json.dumps({"snapshots": [snapshot_for_report(snapshot) for snapshot in snapshots]}, ensure_ascii=False)
-    stats_json = json.dumps(stats, ensure_ascii=False)
-
-    # Load config
-    config = {"sections": {}, "save_button": True}
-    config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+# ai coding: 串行发布报告及资源，在并行运行时避免清理其他生成进程引用的文件 2026/12/21: 09:36
+@contextmanager
+def report_output_lock(directory):
+    directory.mkdir(parents=True, exist_ok=True)
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
-            config = json.load(f)
-    except:
-        pass
-    # ai coding: 将零持仓过滤应用到网页配置与 HTML 时间线 2026/11/27: 15:11
-    timeline = config.get("timeline", {})
-    if timeline.get("trades"):
-        timeline["trades"] = filter_timeline_trades(timeline["trades"], snapshots)
-    # ai coding: 内嵌交易图后从网页配置移除本地文件路径 2026/12/17: 16:13
-    timeline_html = generate_timeline_html(config)
-    for trade in timeline.get("trades", []):
-        trade.pop("bspic", None)
-    config_json = json.dumps(config, ensure_ascii=False)
+        import fcntl
+    except ImportError:
+        yield
+        return
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
 
-    # Calculate annual returns: historical (from config) + current year YTD (no annualization) + overall CAGR
-    annual_data = []
-    history = config.get("annual_returns_history", {})
-    cumulative_nav = 1.0  # 累计净值
-    first_year = None
-    for year, ret in sorted(history.items()):
-        annual_data.append({"year": int(year), "return": round(ret, 2), "type": "history"})
-        cumulative_nav *= (1 + ret / 100)
-        if first_year is None:
-            first_year = int(year)
-    latest_snap = snapshots[-1] if snapshots else {}
-    latest_summary = latest_snap.get("summary", {})
-    total_roi = latest_summary.get("total_roi")
-    snap_date = latest_snap.get("date", "")
-    if total_roi is not None and snap_date:
-        try:
-            d = datetime.strptime(snap_date, "%Y-%m-%d")
-            annual_data.append({"year": d.year, "return": round(total_roi, 2), "type": "current"})
-            cumulative_nav *= (1 + total_roi / 100)
-            # CAGR: from first_year Jan 1 to snapshot date
-            if first_year is not None:
-                from_start = datetime(first_year, 1, 1)
-                total_days = (d - from_start).days
-                if total_days > 0:
-                    years = total_days / 365.0
-                    cagr = cumulative_nav ** (1.0 / years) - 1
-                    stats["annual_cagr"] = round(cagr * 100, 2)
-                    stats["annual_cumulative_nav"] = round(cumulative_nav, 4)
-                    stats["annual_years"] = round(years, 2)
-        except:
-            pass
-    stats["annual_returns"] = annual_data
 
-    # Benchmark indices (沪深300, 纳斯达克, etc.)
-    benchmarks_cfg = config.get("annual_returns_benchmarks", {})
-    if benchmarks_cfg.get("show") and benchmarks_cfg.get("indices"):
-        # Try to load 2026 YTD from temp file (fetched by pipeline)
-        bench_ytd = {}
-        bench_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".tmp_benchmarks.json")
-        if os.path.exists(bench_path):
+def generate_report(snapshots, stats):
+    """生成 HTML 报告。"""
+    project = Path(__file__).resolve().parent
+    public_dir = project / "public"
+    with report_output_lock(public_dir):
+        return build_report(snapshots, stats, project, public_dir)
+
+
+# ai coding: 读取配置并在构建期筛选、排序和渲染已启用模块 2026/12/21: 09:36
+def build_report(snapshots, stats, project, public_dir):
+    try:
+        config = json.loads((project / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        config = {"sections": {}, "save_button": True}
+    template, enabled = section_template(config)
+    generated_at = datetime.now(timezone(timedelta(hours=8)))
+    report_day = generated_at.date().isoformat()
+    year_start = f"{generated_at.year}-01-01"
+    indices = [index for index, snapshot in enumerate(snapshots) if year_start <= snapshot["date"] <= report_day]
+    if not indices:
+        indices = [index for index, snapshot in enumerate(snapshots) if snapshot["date"] <= report_day]
+        if not indices:
+            indices = list(range(len(snapshots)))
+        year_start = snapshots[indices[0]]["date"]
+        report_day = max(report_day, snapshots[indices[-1]]["date"])
+    first, last = indices[0], indices[-1]
+    visible = snapshots[first:last + 1]
+    latest = visible[-1]
+    visible_stats = calculate_stats(visible) if any(name in enabled for name in ("overview", "stats")) else {}
+    colors = allocation_color_order(snapshots) if "allocation" in enabled else {}
+    fragments = position_fragments(latest, visible_stats, enabled, colors)
+
+    active_images = set()
+    timeline_html, timeline_script = "", ""
+    if "timeline" in enabled:
+        timeline = config.setdefault("timeline", {})
+        if timeline.get("trades"):
+            timeline["trades"] = filter_timeline_trades(timeline["trades"], snapshots)
+        timeline_html = generate_timeline_html(config, public_dir / "img", active_images)
+        if '<script>' in timeline_html:
+            timeline_html, script = timeline_html.split('<script>', 1)
+            timeline_script = script.removesuffix('</script>')
+
+    # ai coding: 生成同源按需交互资源，禁用的日期筛选与模块不写入对应代码 2026/12/21: 09:33
+    features = {}
+    feature_dir = public_dir / "assets"
+    if timeline_script:
+        features["timeline"] = write_feature(feature_dir, "timeline", timeline_script)
+    if "calendar" in enabled:
+        features["calendar"] = write_feature(feature_dir, "calendar", CALENDAR_SCRIPT)
+    show_dates = config.get("date_filter") is not False
+    if ((show_dates and config.get("save_button", True)) or
+            any(name in enabled for name in ("holdings", "timeline")) or
+            (enabled and config.get("section_download_buttons", True))):
+        # ai coding: 缩略图副本仅随截图功能加载，兼容直接打开本地报告导出 PNG 2026/12/21: 09:37
+        thumbs = {name: b64encode((public_dir / "img" / name).read_bytes()).decode("ascii")
+                  for name in sorted(active_images) if name.endswith("-thumb.webp")}
+        export_source = f"const exportThumbnails={compact_json(thumbs)};\n" + EXPORT_SCRIPT
+        features["export"] = write_feature(feature_dir, "export", export_source)
+    raw_data = {"columns": report_columns(snapshots, enabled), "first": first, "last": last, "features": features}
+    active_history = set()
+    if show_dates:
+        name = write_history(snapshots, enabled, colors, public_dir / "data")
+        raw_data["history"] = name
+        active_history.add(name)
+
+    # ai coding: 只为启用的年化模块计算表格与基准数据 2026/12/21: 09:32
+    if "annual_returns" in enabled:
+        # Calculate annual returns: historical (from config) + current year YTD (no annualization) + overall CAGR
+        annual_data = []
+        history = config.get("annual_returns_history", {})
+        cumulative_nav = 1.0  # 累计净值
+        first_year = None
+        for year, ret in sorted(history.items()):
+            annual_data.append({"year": int(year), "return": round(ret, 2), "type": "history"})
+            cumulative_nav *= (1 + ret / 100)
+            if first_year is None:
+                first_year = int(year)
+        latest_snap = snapshots[-1] if snapshots else {}
+        latest_summary = latest_snap.get("summary", {})
+        total_roi = latest_summary.get("total_roi")
+        snap_date = latest_snap.get("date", "")
+        if total_roi is not None and snap_date:
             try:
-                with open(bench_path, "r", encoding="utf-8") as f:
-                    bench_ytd = json.load(f)
+                d = datetime.strptime(snap_date, "%Y-%m-%d")
+                annual_data.append({"year": d.year, "return": round(total_roi, 2), "type": "current"})
+                cumulative_nav *= (1 + total_roi / 100)
+                # CAGR: from first_year Jan 1 to snapshot date
+                if first_year is not None:
+                    from_start = datetime(first_year, 1, 1)
+                    total_days = (d - from_start).days
+                    if total_days > 0:
+                        years = total_days / 365.0
+                        cagr = cumulative_nav ** (1.0 / years) - 1
+                        stats["annual_cagr"] = round(cagr * 100, 2)
+                        stats["annual_cumulative_nav"] = round(cumulative_nav, 4)
+                        stats["annual_years"] = round(years, 2)
             except:
                 pass
+        stats["annual_returns"] = annual_data
 
-        benchmark_data = {}
-        for name, idx_cfg in benchmarks_cfg["indices"].items():
-            idx_history = idx_cfg.get("history", {})
-            idx_annual = []
-            idx_nav = 1.0
-            idx_first_year = None
-            for yr, ret in sorted(idx_history.items()):
-                idx_annual.append({"year": int(yr), "return": round(ret, 2)})
-                idx_nav *= (1 + ret / 100)
-                if idx_first_year is None:
-                    idx_first_year = int(yr)
-            # 2026 YTD (from fetched data)
-            ytd = bench_ytd.get(name)
-            if ytd is not None:
-                idx_annual.append({"year": 2026, "return": round(ytd, 2)})
-                idx_nav *= (1 + ytd / 100)
-            # CAGR
-            idx_cagr = None
-            if idx_first_year is not None and snap_date:
+        # Benchmark indices (沪深300, 纳斯达克, etc.)
+        benchmarks_cfg = config.get("annual_returns_benchmarks", {})
+        if benchmarks_cfg.get("show") and benchmarks_cfg.get("indices"):
+            # Try to load 2026 YTD from temp file (fetched by pipeline)
+            bench_ytd = {}
+            bench_path = project / ".tmp_benchmarks.json"
+            if os.path.exists(bench_path):
                 try:
-                    d2 = datetime.strptime(snap_date, "%Y-%m-%d")
-                    total_days2 = (d2 - datetime(idx_first_year, 1, 1)).days
-                    if total_days2 > 0:
-                        years2 = total_days2 / 365.0
-                        idx_cagr = round((idx_nav ** (1.0 / years2) - 1) * 100, 2)
+                    with open(bench_path, "r", encoding="utf-8") as f:
+                        bench_ytd = json.load(f)
                 except:
                     pass
-            benchmark_data[name] = {
-                "data": idx_annual,
-                "cagr": idx_cagr,
-                "cum_nav": round(idx_nav, 4),
-            }
-        stats["benchmarks"] = benchmark_data
 
-    stats_json = json.dumps(stats, ensure_ascii=False)
+            benchmark_data = {}
+            for name, idx_cfg in benchmarks_cfg["indices"].items():
+                idx_history = idx_cfg.get("history", {})
+                idx_annual = []
+                idx_nav = 1.0
+                idx_first_year = None
+                for yr, ret in sorted(idx_history.items()):
+                    idx_annual.append({"year": int(yr), "return": round(ret, 2)})
+                    idx_nav *= (1 + ret / 100)
+                    if idx_first_year is None:
+                        idx_first_year = int(yr)
+                # 2026 YTD (from fetched data)
+                ytd = bench_ytd.get(name)
+                if ytd is not None:
+                    idx_annual.append({"year": 2026, "return": round(ytd, 2)})
+                    idx_nav *= (1 + ytd / 100)
+                # CAGR
+                idx_cagr = None
+                if idx_first_year is not None and snap_date:
+                    try:
+                        d2 = datetime.strptime(snap_date, "%Y-%m-%d")
+                        total_days2 = (d2 - datetime(idx_first_year, 1, 1)).days
+                        if total_days2 > 0:
+                            years2 = total_days2 / 365.0
+                            idx_cagr = round((idx_nav ** (1.0 / years2) - 1) * 100, 2)
+                    except:
+                        pass
+                benchmark_data[name] = {
+                    "data": idx_annual,
+                    "cagr": idx_cagr,
+                    "cum_nav": round(idx_nav, 4),
+                }
+            stats["benchmarks"] = benchmark_data
 
     # ai coding: 分别校验桌面与移动端页面宽度并为无效配置保留默认值 2026/12/01: 09:07
     page_widths = {"desktop": 780, "mobile": 600}
@@ -2408,30 +2529,65 @@ def generate_report(snapshots, stats):
             if type(width) is int and width > 0:
                 page_widths[device] = width
 
-    # ai coding: 按北京时间生成精确到分钟的更新时间 2026/11/26: 21:29
-    generated_at = datetime.now(timezone(timedelta(hours=8)))
-    html = (HTML_TEMPLATE
-            # ai coding: 生成 HTML 时将两端宽度写入 CSS 2026/12/01: 09:07
-            .replace("__DESKTOP_PAGE_WIDTH__", str(page_widths["desktop"]))
-            .replace("__MOBILE_PAGE_WIDTH__", str(page_widths["mobile"]))
-            .replace("__DATA__", data_json)
-            .replace("__STATS__", stats_json)
-            .replace("__CONFIG__", config_json)
-            # ai coding: 仅允许已定义主题并将未知配置回退到原始白底 2026/11/06: 19:16
-            .replace("__PAGE_THEME__", config.get("theme") if config.get("theme") in ("soft_shadow", "warm_gray", "plain") else "plain")
-            # ai coding: 日期筛选关闭时直接写入隐藏样式无需等待 JavaScript 2026/11/06: 18:48
-            .replace("__DATE_FILTER_VISIBILITY__", 'style="display:none"' if config.get("date_filter") is False else '')
-            # ai coding: 将原生时间线内容写入报告模板 2026/11/06: 18:24
-            .replace("__TIMELINE_HTML__", timeline_html)
-            # ai coding: 写入可读的更新时间及带时区的标准时间 2026/11/26: 21:29
-            .replace("__GENERATED_AT__", generated_at.strftime("%Y-%m-%d %H:%M"))
-            .replace("__GENERATED_AT_ISO__", generated_at.isoformat(timespec="minutes")))
+    # ai coding: 注入静态正文与压缩数据，复用同一字节内容原子更新报告及网页入口 2026/12/21: 09:32
+    summary_config = config.get("summary_series") or {}
+    if not isinstance(summary_config, dict):
+        summary_config = {}
+    summary_defaults = {"asset": False, "pnl": False, "roi": True}
+    summary_defaults.update({key: value for key, value in summary_config.items()
+                             if key in summary_defaults and type(value) is bool})
+    substitutions = {
+        "__DESKTOP_PAGE_WIDTH__": page_widths["desktop"],
+        "__MOBILE_PAGE_WIDTH__": page_widths["mobile"],
+        "__COMPONENT_STYLES__": component_styles(config, enabled),
+        "__DATA__": compact_json(raw_data),
+        "__CONFIG__": compact_json({
+            "section_download_buttons": config.get("section_download_buttons", True),
+            "summary_series": summary_defaults,
+        }),
+        "__DATE_START__": year_start,
+        "__DATE_END__": report_day,
+        "__PAGE_THEME__": config["theme"] if config.get("theme") in ("soft_shadow", "warm_gray", "plain") else "plain",
+        "__TIMELINE_HTML__": timeline_html,
+        "__GENERATED_AT__": generated_at.strftime("%Y-%m-%d %H:%M"),
+        "__GENERATED_AT_ISO__": generated_at.isoformat(timespec="minutes"),
+    }
+    for key, id_ in (("OVERVIEW", "strip"), ("ALLOCATION", "portfolioAllocation"), ("RANKING", "chartRanking"),
+                     ("HOLDINGS", "holdingsBody"), ("STATS_GRID", "statsGrid")):
+        substitutions[f"__{key}__"] = fragments.get(id_, "")
+    dates = raw_data["columns"]["d"][first:last + 1]
+    if "summary" in enabled:
+        substitutions["__SUMMARY_PREVIEW__"] = line_preview(dates, raw_data["columns"]["r"][first:last + 1],
+                                                          "资产与收益走势", "收益率", "#236449", grid=True)
+    if "position" in enabled:
+        substitutions["__POSITION_PREVIEW__"] = line_preview(dates, raw_data["columns"]["w"][first:last + 1],
+                                                           "仓位率", "仓位", "#111111", padding=10)
+    if "drawdown" in enabled:
+        values = [overall_current(snapshot) or 0 for snapshot in visible]
+        drawdowns, _ = calculate_drawdown(values)
+        substitutions["__DRAWDOWN_PREVIEW__"] = line_preview(dates, drawdowns, "回撤分析", "回撤", "#111111", area=True)
+    if "calendar" in enabled:
+        substitutions.update(initial_calendar(visible))
+    if "annual_returns" in enabled:
+        substitutions.update(annual_markup(stats))
+    if "closed" in enabled:
+        rows = closed_markup(closed_holdings(visible))
+        substitutions.update(__CLOSED_ROWS__=rows, __CLOSED_HIDDEN__="" if rows else " hidden")
 
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    output_file = os.path.join(script_dir, "report.html")
-    with open(output_file, "w", encoding="utf-8") as f:
-        f.write(html)
-    return output_file
+    switches = [*enabled, *(["date_filter"] if show_dates else [])]
+    if show_dates and "closed" in enabled:
+        switches.append("closed_range")
+    if any(name in enabled for name in ("summary", "position", "drawdown")):
+        switches.append("line_charts")
+    html = re.sub(r"__[A-Z_]+__", lambda match: str(substitutions[match[0]]), optimize_template(template, switches))
+    output_file = project / "report.html"
+    content = html.encode("utf-8")
+    write_asset(output_file, content)
+    write_asset(public_dir / "index.html", content)
+    clean_assets(public_dir / "img", PICTURE_NAME, active_images)
+    clean_assets(public_dir / "data", HISTORY_NAME, active_history)
+    clean_assets(feature_dir, FEATURE_NAME, set(features.values()))
+    return str(output_file)
 
 
 # ── 主入口 ────────────────────────────────────────────────
@@ -2451,14 +2607,8 @@ def main():
 
     stats = calculate_stats(snapshots)
     output_file = generate_report(snapshots, stats)
-    # ai coding: 生成报告后自动同步网页入口避免配置修改只写入 report 而页面仍用旧值 2026/11/06: 19:01
-    public_dir = os.path.join(script_dir, "public")
-    os.makedirs(public_dir, exist_ok=True)
-    public_file = os.path.join(public_dir, "index.html")
-    with open(output_file, "r", encoding="utf-8") as report_file:
-        html = report_file.read()
-    with open(public_file, "w", encoding="utf-8") as page_file:
-        page_file.write(html)
+    # ai coding: 网页入口已由生成器直接写入，无需重新读取报告 2026/12/21: 09:32
+    public_file = os.path.join(script_dir, "public", "index.html")
 
     print(f"[OK] 报告已生成: {output_file}")
     # ai coding: 显示已同步的网页入口便于确认配置已写入实际页面 2026/11/06: 19:01

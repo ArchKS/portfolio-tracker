@@ -10,10 +10,14 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from html import escape
 
-# ai coding: 添加本地交易图的类型识别和内嵌编码支持 2026/12/17: 16:13
-import base64
-import mimetypes
+# ai coding: 为时间线资源增加内容哈希、原子写入和可选图像编码支持 2026/12/21: 09:29
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import NamedTemporaryFile
 
 # ai coding: HTML 时间线按上海日期计算未清仓持有区间 2026/11/06: 18:24
 from datetime import datetime
@@ -261,25 +265,90 @@ def generate_timeline_svg(config=None, write_file=True):
     return svg
 
 
-# ai coding: 将配置的本地交易图嵌入单文件报告，忽略不可读取的图片 2026/12/17: 16:13
-def trade_picture_source(picture):
+# ai coding: 原子更新生成资源并清理本模块拥有的旧哈希文件 2026/12/21: 09:29
+def write_asset(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as file:
+        temp_path = Path(file.name)
+        try:
+            file.write(data)
+            file.close()
+            temp_path.chmod(0o644)
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+
+def clean_assets(directory, pattern, active):
+    if directory.is_dir():
+        for path in directory.iterdir():
+            if re.fullmatch(pattern, path.name) and path.name not in active:
+                path.unlink(missing_ok=True)
+
+
+# ai coding: 生成可缓存的 WebP 缩略图与高清图并复用已编码资源 2026/12/21: 09:29
+PICTURE_NAME = r"trade-[0-9a-f]{16}(?:-thumb)?\.webp"
+
+
+def trade_picture_source(picture, asset_dir):
     if not isinstance(picture, str) or not picture.strip():
         return None
     path = Path(PROJECT_DIR) / os.path.expanduser(picture)
-    mime_type, _ = mimetypes.guess_type(str(path))
-    if mime_type is None or not mime_type.startswith("image/"):
-        return None
     try:
         image_data = path.read_bytes()
     except (OSError, ValueError):
         return None
     if not image_data:
         return None
-    return f"data:{mime_type};base64,{base64.b64encode(image_data).decode('ascii')}"
+    digest = sha256(b"webp:240q75:1600q78:v1\0" + image_data).hexdigest()[:16]
+    full = asset_dir / f"trade-{digest}.webp"
+    thumb = asset_dir / f"trade-{digest}-thumb.webp"
+    pending = [(target, size, quality) for target, size, quality in
+               ((full, 1600, 78), (thumb, 240, 75)) if not target.is_file()]
+    if pending:
+        try:
+            from PIL import Image, ImageOps
+        except ImportError:
+            # ai coding: 无 Pillow 时使用 FFmpeg 缩放和 cwebp 编码，兼容未编入 libwebp 的 FFmpeg 2026/12/21: 09:37
+            ffmpeg, cwebp = shutil.which("ffmpeg"), shutil.which("cwebp")
+            if not ffmpeg or not cwebp:
+                raise RuntimeError("生成交易图需要支持 WebP 的 Pillow，或 ffmpeg 与 cwebp") from None
+            for target, size, quality in pending:
+                scale = f"scale='min({size},iw)':'min({size},ih)':force_original_aspect_ratio=decrease"
+                resized = subprocess.run(
+                    [ffmpeg, "-v", "error", "-i", str(path), "-vf", scale, "-frames:v", "1",
+                     "-c:v", "png", "-f", "image2pipe", "pipe:1"], capture_output=True,
+                )
+                if resized.returncode or not resized.stdout:
+                    return None
+                result = subprocess.run(
+                    [cwebp, "-quiet", "-q", str(quality), "-o", "-", "--", "-"],
+                    input=resized.stdout, capture_output=True,
+                )
+                if result.returncode or not result.stdout:
+                    return None
+                write_asset(target, result.stdout)
+        else:
+            try:
+                with Image.open(BytesIO(image_data)) as source:
+                    image = ImageOps.exif_transpose(source)
+                    image = image.convert("RGBA" if "A" in image.getbands() or
+                                          "transparency" in image.info else "RGB")
+                    for target, size, quality in pending:
+                        resized = image.copy()
+                        resized.thumbnail((size, size), Image.Resampling.LANCZOS)
+                        output = BytesIO()
+                        resized.save(output, "WEBP", quality=quality, method=4)
+                        write_asset(target, output.getvalue())
+            except (OSError, ValueError, Image.DecompressionBombError):
+                return None
+    return {"thumb": thumb.name, "full": full.name}
 
 
-# ai coding: 用原生 HTML 细线端点替代内嵌 SVG 并以深红深绿同步标记线段与年化 2026/11/06: 18:24
-def generate_timeline_html(config):
+# ai coding: 时间线生成时收集当前报告引用的交易图文件 2026/12/21: 09:29
+def generate_timeline_html(config, asset_dir=None, active_assets=None):
+    if asset_dir is None:
+        asset_dir = Path(PROJECT_DIR) / "public" / "img"
     settings = config.get("timeline", {})
     trades = settings.get("trades", [])
     if not trades:
@@ -339,9 +408,6 @@ def generate_timeline_html(config):
         annual = row.get("annualized")
         # ai coding: 时间线利润独立包裹供金额开关隐藏持有时间和年化百分比保留 2026/11/07: 14:12
         years = f'{(endpoint - row["buy"]).days / 365.25:.2f}年'
-        numeric = " / ".join(part.replace("利润", "").replace("年化", "") for part in row["label"].split("｜"))
-        if row["open"]:
-            numeric = years + " / " + numeric
         parts = row["label"].split("｜")
         if row["open"]:
             parts = [years] + parts
@@ -371,11 +437,14 @@ def generate_timeline_html(config):
             )
             if trade.get(key) is not None
         })
-        # ai coding: 为详情提供未舍入的年化收益率和当前标的交易图 2026/12/17: 16:13
+        # ai coding: 为详情提供年化收益率、缩略图和按需加载的大图文件名 2026/12/21: 09:29
+        picture = trade_picture_source(trade.get("bspic"), asset_dir)
+        if picture and active_assets is not None:
+            active_assets.update(picture.values())
         rows.append({"name": row["name"], "interval": interval,
                      "parts": row["label"].split("｜"), "open": row["open"],
                      "tone": tone, "years": years, "annualized": annual,
-                     "extraMetrics": extra_metrics, "picture": trade_picture_source(trade.get("bspic"))})
+                     "extraMetrics": extra_metrics, "picture": picture})
         aria = escape(f'{row["name"]} {interval} {row["label"]}', quote=True)
         html.append(
             f'<button type="button" class="ht-row ht-{tone}" data-holding="{index}" '
@@ -398,7 +467,8 @@ def generate_timeline_html(config):
             '<img alt=""></dialog>'
         )
     html.append('</div>')
-    payload = json.dumps(rows, ensure_ascii=False, indent=2).replace("<", "\\u003c")
+    # ai coding: 紧凑序列化时间线读数和资源文件名 2026/12/21: 09:29
+    payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     html.append(f'<script type="application/json" id="holdingTimelineData">{payload}</script>')
     html.append(r'''<script>
 // ai coding: 点击标的更新底部完整配置数据并让收益数值沿用对应线段颜色 2026/11/06: 18:24
@@ -415,7 +485,27 @@ def generate_timeline_html(config):
   const annualFormat = new Intl.NumberFormat('zh-CN', {
     style: 'percent', minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
   });
+  // ai coding: 预览图片按视口或导出需求加载，切换标的时丢弃旧缩略图 2026/12/21: 09:36
+  let previewReady = !('IntersectionObserver' in window);
+  let thumbnail = null;
+  root.addEventListener('timelineexport', () => {
+    const image = detail.querySelector('.ht-picture-preview img');
+    if (image) {
+      image.loading = 'eager';
+      thumbnail?.();
+    }
+  });
+  if (!previewReady) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      previewReady = true;
+      thumbnail?.();
+      observer.disconnect();
+    }, { rootMargin: '160px' });
+    observer.observe(detail);
+  }
   function select(index) {
+    thumbnail = null;
     const row = rows[index];
     root.querySelectorAll('.ht-row').forEach(button => {
       button.setAttribute('aria-pressed', String(Number(button.dataset.holding) === index));
@@ -429,7 +519,7 @@ def generate_timeline_html(config):
     dates.textContent = row.interval;
     // ai coding: 按指定顺序展示八项指标，年化取两位有效数字，未清仓状态在标题显示 2026/12/17: 16:08
     header.append(name, dates);
-    // ai coding: 在交易日期右侧显示缩略图，点击后用原图打开弹窗 2026/12/17: 16:13
+    // ai coding: 时间线接近视口后加载当前缩略图，打开弹窗时才请求高清图 2026/12/21: 09:29
     if (row.picture) {
       const preview = document.createElement('button');
       preview.type = 'button';
@@ -438,12 +528,17 @@ def generate_timeline_html(config):
       const image = document.createElement('img');
       image.alt = '';
       image.addEventListener('error', () => preview.remove(), { once: true });
-      image.src = row.picture;
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      thumbnail = () => {
+        if (!image.hasAttribute('src')) image.src = portfolioAssetUrl('img/' + row.picture.thumb);
+      };
+      if (previewReady) thumbnail();
       preview.append(image);
       preview.addEventListener('click', () => {
         const fullImage = pictureDialog.querySelector('img');
         fullImage.alt = row.name + '买卖交易图';
-        fullImage.src = row.picture;
+        fullImage.src = portfolioAssetUrl('img/' + row.picture.full);
         pictureDialog.showModal();
       });
       header.append(preview);
@@ -497,25 +592,32 @@ def generate_timeline_html(config):
   scrollbar.addEventListener('input', () => { scroller.scrollLeft = scrollbar.valueAsNumber; });
   scroller.addEventListener('scroll', () => { scrollbar.valueAsNumber = scroller.scrollLeft; }, { passive: true });
 
-  // ai coding: 随时间线尺寸更新端点文字位置和滚动条的可见性与滑块宽度 2026/11/23: 17:08
-  const resizeObserver = new ResizeObserver(() => {
-    root.querySelectorAll('.ht-row').forEach(button => {
+  // ai coding: 批量读取轨道和标签尺寸后统一写入位置，避免反复回流 2026/12/21: 09:29
+  const updateLayout = () => {
+    const labels = Array.from(root.querySelectorAll('.ht-row'), button => {
       const track = button.querySelector('.ht-track');
       const label = button.querySelector('.ht-annual');
-      const endpoint = (parseFloat(button.style.getPropertyValue('--ht-start')) + parseFloat(button.style.getPropertyValue('--ht-span'))) / 100 * track.clientWidth;
-      label.style.transform = 'none';
-      label.style.left = Math.max(0, Math.min(endpoint - label.offsetWidth, track.clientWidth - label.offsetWidth)) + 'px';
+      const width = track.clientWidth;
+      const endpoint = (parseFloat(button.style.getPropertyValue('--ht-start')) + parseFloat(button.style.getPropertyValue('--ht-span'))) / 100 * width;
+      return [label, Math.max(0, endpoint - label.offsetWidth)];
     });
     const viewportWidth = scroller.clientWidth;
     const contentWidth = scroller.scrollWidth;
+    const scrollLeft = scroller.scrollLeft;
+    labels.forEach(([label, left]) => {
+      label.style.transform = 'none';
+      label.style.left = left + 'px';
+    });
     scrollbar.hidden = contentWidth <= viewportWidth;
     scrollbar.max = contentWidth - viewportWidth;
-    scrollbar.valueAsNumber = scroller.scrollLeft;
+    scrollbar.valueAsNumber = scrollLeft;
     if (!scrollbar.hidden) {
       const thumbWidth = Math.max(24, viewportWidth * viewportWidth / contentWidth);
       scrollbar.style.setProperty('--ht-scroll-thumb', thumbWidth + 'px');
     }
-  });
+  };
+  document.addEventListener('moneyvisibilitychange', updateLayout);
+  const resizeObserver = new ResizeObserver(updateLayout);
   resizeObserver.observe(scroller);
   resizeObserver.observe(scroller.querySelector('.ht-canvas'));
 })();
