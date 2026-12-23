@@ -1,5 +1,10 @@
 # 自动化任务记忆：每日持仓快照（automation-1785914941450）
 
+> ⚠️ **2026-12-23 起部署方式变更**：不再调用 `workbuddy_sites_deploy`（云端已停用）。改为执行 `bash ~/.workbuddy/skills/portfolio-snapshot/deploy_rsync.sh`（rsync 到 root@47.101.79.104:/var/www/portfolio/）。
+> 入口固定为 **https://rc.ymlog.cn/portfolio/**，报告结果时一律用此链接。下方历史记录里的 workbuddy.host 链接与 verified=true 描述均已过期，仅作留档。
+> 验证：curl 需带 `--resolve rc.ymlog.cn:443:47.101.79.104`（本机 DNS 被劫持）；页面正则为 `"total_pnl":[-0-9.]*`（无空格）。
+
+
 ## 执行记录
 
 ### 2026-12-23 06:02 — ⚠️ 本地与部署完成，公网 curl 复核失败
