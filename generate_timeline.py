@@ -445,10 +445,13 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
                      "parts": row["label"].split("｜"), "open": row["open"],
                      "tone": tone, "years": years, "annualized": annual,
                      "extraMetrics": extra_metrics, "picture": picture})
-        aria = escape(f'{row["name"]} {interval} {row["label"]}', quote=True)
+        public_parts = [p for p in row["label"].split("｜") if not p.startswith("利润") and not p.startswith("仓位")]
+        aria_public = escape(f'{row["name"]} {interval} {"｜".join(public_parts)}', quote=True)
+        aria_private = escape(f'{row["name"]} {interval} {row["label"]}', quote=True)
         html.append(
             f'<button type="button" class="ht-row ht-{tone}" data-holding="{index}" '
-            f'aria-pressed="{str(index == 0).lower()}" aria-label="{aria}" '
+            f'aria-pressed="{str(index == 0).lower()}" aria-label="{aria_public}" '
+            f'data-aria-public="{aria_public}" data-aria-private="{aria_private}" '
             f'style="--ht-start:{left:.4f}%;--ht-span:{width:.4f}%">'
             f'<span class="ht-name">{name}</span><span class="ht-track">'
             f'<i class="ht-line {"ht-open" if row["open"] else ""}"></i>'
@@ -504,7 +507,8 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
     }, { rootMargin: '160px' });
     observer.observe(detail);
   }
-  function select(index) {
+  let initialized = false;
+  function select(index, animate = false) {
     thumbnail = null;
     const row = rows[index];
     root.querySelectorAll('.ht-row').forEach(button => {
@@ -575,14 +579,30 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
       metrics.append(metric);
     }
     detail.append(header, metrics);
+    if (animate && initialized && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      detail.classList.remove('is-entering');
+      void detail.offsetWidth;
+      detail.classList.add('is-entering');
+    }
   }
   root.addEventListener('click', event => {
     const button = event.target.closest('.ht-row');
-    if (button) select(Number(button.dataset.holding));
+    if (button) select(Number(button.dataset.holding), true);
   });
-  select(0);
-  // ai coding: 金额开关切换时重绘当前选中标的利润读数 2026/11/07: 14:12
+  select(0, false);
+  initialized = true;
+  if (typeof applyTickerLinkage === 'function') applyTickerLinkage();
+  const syncAriaLabels = () => {
+    const showMoney = document.body.dataset.moneyVisible === 'true';
+    root.querySelectorAll('.ht-row').forEach(button => {
+      const label = showMoney ? button.dataset.ariaPrivate : button.dataset.ariaPublic;
+      if (label) button.setAttribute('aria-label', label);
+    });
+  };
+  syncAriaLabels();
+  // ai coding: 金额开关切换时重绘当前选中标的利润读数并同步无障碍标签 2026/12/23: 16:46
   document.addEventListener('moneyvisibilitychange', () => {
+    syncAriaLabels();
     const current = root.querySelector('.ht-row[aria-pressed="true"]');
     select(current ? Number(current.dataset.holding) : 0);
   });

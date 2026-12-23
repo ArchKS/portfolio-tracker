@@ -219,12 +219,12 @@ https://rc.ymlog.cn/stock/
 URL="https://rc.ymlog.cn/stock/"
 curl -s -o /tmp/pf_check.html -w "%{http_code} %{size_download}B\n" --max-time 30 "$URL"
 grep -o "$(date +%Y-%m-%d) [0-9:]\{0,5\}" /tmp/pf_check.html | head -1
-grep -o '"total_pnl":[-0-9.]*' /tmp/pf_check.html | head -1                                  # 页面：紧凑无空格
-grep -o '"total_pnl": *[-0-9.]*' "{PROJECT}/portfolio_snapshots/$(date +%Y-%m-%d).json" | head -1   # JSON：冒号后有空格
+grep -o '"total_pnl":[-0-9.]*' /tmp/pf_check.html | head -1                                                       # 页面：紧凑无空格
+grep -F "\"date\":\"$(date +%Y-%m-%d)\"" "{PROJECT}/portfolio_snapshots/$(date +%Y).jsonl" | tail -n 1 | grep -o '"total_pnl": *[-0-9.]*' | head -1   # YYYY.jsonl：兼容有无空格
 ```
 
-- 期望：HTTP 200；页面含当日快照时间（形如 `2026-12-23 06:02`）；页面 `total_pnl` 与当日快照 JSON 一致（两侧取到的数值相同，如 `-75936.14`）
-- ⚠️ 页面内 `total_pnl` 是紧凑 JSON（`"total_pnl":-75936.14`，冒号后**无**空格）；快照 JSON 里是 `"total_pnl": -75936.14`（冒号后**有**空格）——两个文件正则写法不同，写反了会匹配不到
+- 期望：HTTP 200；页面含当日快照时间（形如 `2026-12-23 06:02`）；页面 `total_pnl` 与当日 `YYYY.jsonl` 记录一致（两侧取到的数值相同，如 `-75936.14`）
+- ⚠️ `YYYY.jsonl` 与页面内均为紧凑 JSON（`"total_pnl":-75936.14`，冒号后**无**空格）；正则用 `"total_pnl": *[-0-9.]*` 可兼容新旧格式
 - ⚠️ 不要用硬编码日期正则（如 `2026-12-2[0-9]`），过几天就匹配不到
 - 额外确认资源：`curl -s -o /dev/null -w "%{http_code}" "$URL/img/trade-0d4ffa5bae55daa1.webp"` 应为 200
 
@@ -383,7 +383,7 @@ SSE 包一层：先 `re.search(r'data: (\{.*\})', text, re.S)` 取 JSON-RPC 信�
 | `snapshot_live.py` | CSV + 价格JSON → 快照JSON（内部处理短行pad、总计行/股息列对齐；仓位分母用"整体"；收益/收益率自算） |
 | `generate_report.py` | 快照JSON → HTML报告（isNote处理无成本价持仓；持仓明细末尾追加"现金"行，显示投入/当前/仓位占比，收益和收益率为"—"；仓位占比负数正常显示） |
 | `config.json` | 控制页面模块显隐；annual_returns_history 历史收益；annual_returns_benchmarks 基准对比(沪深300/纳斯达克) |
-| `portfolio_snapshots/*.json` | 每日快照存档 |
+| `portfolio_snapshots/YYYY.jsonl` | 按年归档的精简每日快照（一行一天，同日覆盖；`generate_report.py` 同时兼容旧版 `*.json`） |
 | `public/index.html` | 部署用 HTML（`public/` = 当前部署目录，rsync 推送到自有服务器 `/var/www/stock`） |
 | `deploy_rsync.sh` | 部署脚本：`cp report.html public/index.html` + `rsync` 到 `root@47.101.79.104:/var/www/stock/`；入口 `https://rc.ymlog.cn/stock/` |
 | ~~`deploy/index.html`~~ | ~~旧部署目录~~ **2026-10-26 起已弃用**，勿再向其部署 |

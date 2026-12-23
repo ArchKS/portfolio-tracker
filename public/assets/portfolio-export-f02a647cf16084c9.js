@@ -77,7 +77,7 @@ requestAnimationFrame(() => requestAnimationFrame(resolve));
 }
 function resizeSectionCharts(section) {
 lineCharts.forEach((chart, host) => {
-if (section.contains(host)) chart.ensure()?.measureAndDraw();
+if (section.contains(host)) chart.ensure()?.measureAndDraw(true);
 });
 }
 

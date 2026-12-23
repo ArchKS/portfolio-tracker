@@ -6,8 +6,130 @@
 csv_file: 腾讯文档导出的持仓表
 prices_json: {"code": price, ...} 来自 westock-mcp data_quote
 """
-import csv, json, sys, os, re
+import csv, json, sys, os, re, tempfile
 from datetime import datetime, timezone, timedelta
+
+DEFAULT_CURRENCIES = {"CN": "CNY", "HK": "HKD", "US": "USD"}
+
+
+def _fmt_price_raw(value):
+    if value is None:
+        return None
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def compact_snapshot(snapshot):
+    """精简快照记录：去除固定常数、空值、全零区域及重复的 *_raw 字段，保留对账原始数据。"""
+    out = {"date": snapshot["date"]}
+    for key in ("snapshot_time", "source", "doc_date", "exchange_rates"):
+        val = snapshot.get(key)
+        if val is not None and val != {} and val != "":
+            out[key] = val
+
+    summary = snapshot.get("summary") or {}
+    compact_summary = {}
+    for key in (
+        "holdings_pos_curr_pct", "holdings_roi", "holdings_invested",
+        "holdings_current", "holdings_pnl", "holdings_dividends",
+        "year_start", "salary_surplus", "base", "total_pnl", "total_roi",
+    ):
+        val = summary.get(key)
+        if val is None or (key == "holdings_dividends" and val == 0):
+            continue
+        compact_summary[key] = val
+    regions = {
+        region: values
+        for region, values in (summary.get("regions") or {}).items()
+        if isinstance(values, dict) and any((values.get(f) or 0) != 0 for f in ("invested", "current", "pnl"))
+    }
+    if regions:
+        compact_summary["regions"] = regions
+    out["summary"] = compact_summary
+
+    compact_holdings = []
+    for holding in snapshot.get("holdings") or []:
+        item = {}
+        market = holding.get("market")
+        if market is not None:
+            item["market"] = market
+        currency = holding.get("currency")
+        if currency is not None and currency != DEFAULT_CURRENCIES.get(market):
+            item["currency"] = currency
+        for key in ("name", "code"):
+            if holding.get(key) is not None:
+                item[key] = holding[key]
+        for raw_key, num_key in (("cost_price_raw", "cost_price"), ("current_price_raw", "current_price")):
+            raw_val, num_val = holding.get(raw_key), holding.get(num_key)
+            if num_val is not None:
+                item[num_key] = num_val
+            if raw_val is not None and raw_val != _fmt_price_raw(num_val):
+                item[raw_key] = raw_val
+        for key in ("quantity", "invested", "current", "pnl", "roi", "pos_curr_pct"):
+            val = holding.get(key)
+            if val is not None:
+                item[key] = val
+        dividends = holding.get("dividends")
+        if dividends is not None and dividends != 0:
+            item["dividends"] = dividends
+        compact_holdings.append(item)
+    out["holdings"] = compact_holdings
+    return out
+
+
+def expand_snapshot(record):
+    """将精简 JSONL 快照（或旧版完整 JSON）补齐为报告生成器读取的标准结构。"""
+    out = dict(record)
+    summary = dict(record.get("summary") or {})
+    summary.setdefault("holdings_dividends", 0)
+    summary.setdefault("regions", {})
+    out["summary"] = summary
+
+    expanded_holdings = []
+    for holding in record.get("holdings") or []:
+        item = dict(holding)
+        market = item.get("market")
+        if "currency" not in item and market in DEFAULT_CURRENCIES:
+            item["currency"] = DEFAULT_CURRENCIES[market]
+        for raw_key, num_key in (("cost_price_raw", "cost_price"), ("current_price_raw", "current_price")):
+            if raw_key not in item and item.get(num_key) is not None:
+                item[raw_key] = _fmt_price_raw(item[num_key])
+        expanded_holdings.append(item)
+    out["holdings"] = expanded_holdings
+    return out
+
+
+def upsert_snapshot_jsonl(out_dir, snapshot):
+    """按年份原子写入 YYYY.jsonl：同日覆盖旧行，新日期按升序追加。"""
+    os.makedirs(out_dir, exist_ok=True)
+    year = snapshot["date"][:4]
+    out_file = os.path.join(out_dir, f"{year}.jsonl")
+    records = {}
+    if os.path.exists(out_file):
+        with open(out_file, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                item = json.loads(line)
+                records[item["date"]] = compact_snapshot(item)
+    records[snapshot["date"]] = compact_snapshot(snapshot)
+    ordered = [
+        json.dumps(records[day], ensure_ascii=False, separators=(",", ":"))
+        for day in sorted(records)
+    ]
+    fd, tmp_path = tempfile.mkstemp(dir=out_dir, prefix=f".{year}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("\n".join(ordered) + "\n")
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, out_file)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+    return out_file
 
 def parse_amount(val, nd=2):
     if not val or not val.strip(): return None
@@ -298,10 +420,7 @@ if __name__ == "__main__":
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     out_dir = os.path.join(script_dir, "portfolio_snapshots")
-    os.makedirs(out_dir, exist_ok=True)
-    out_file = os.path.join(out_dir, f'{snapshot["date"]}.json')
-    with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(snapshot, f, ensure_ascii=False, indent=2)
+    out_file = upsert_snapshot_jsonl(out_dir, snapshot)
 
     print(f"[OK] {out_file}")
     h = snapshot["holdings"]

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 持仓收益分析报告生成器
-读取 portfolio_snapshots/ 下所有 JSON 快照，生成 HTML 报告及按需加载的本地资源。
+读取 portfolio_snapshots/ 下按年归档的 YYYY.jsonl 快照（兼容旧版 *.json），生成 HTML 报告及按需加载的本地资源。
 
 用法:
   python generate_report.py
@@ -25,6 +25,7 @@ from pathlib import Path
 
 # ai coding: 共用时间线的资源发布和限定范围的旧文件清理 2026/12/21: 09:32
 from generate_timeline import PICTURE_NAME, clean_assets, generate_timeline_html, write_asset
+from snapshot_live import expand_snapshot
 
 
 # ── 数据处理 ──────────────────────────────────────────────
@@ -56,12 +57,17 @@ def normalize_snapshots(snapshots):
 
 
 def load_snapshots(snap_dir):
-    """读取原始快照并统一归并为工作日序列。"""
-    files = sorted(glob.glob(os.path.join(snap_dir, "*.json")))
+    """读取按年归档的 *.jsonl（及兼容旧版 *.json）快照并统一归并为工作日序列。"""
     snapshots = []
-    for f in files:
-        with open(f, "r", encoding="utf-8") as fp:
-            snapshots.append(json.load(fp))
+    for path in sorted(glob.glob(os.path.join(snap_dir, "*.jsonl"))):
+        with open(path, "r", encoding="utf-8") as fp:
+            for line in fp:
+                line = line.strip()
+                if line:
+                    snapshots.append(expand_snapshot(json.loads(line)))
+    for path in sorted(glob.glob(os.path.join(snap_dir, "*.json"))):
+        with open(path, "r", encoding="utf-8") as fp:
+            snapshots.append(expand_snapshot(json.load(fp)))
     return normalize_snapshots(snapshots)
 
 
@@ -178,22 +184,47 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="个人投资组合每日快照与收益追踪报告">
 <title>PORTFOLIO</title>
 <link rel="icon" href="data:,">
 <!-- ai coding: 直接使用本机字体和内联组件，避免浏览器隐式请求图标 2026/12/21: 09:36 -->
 <style>
 :root{
   --paper:#fcfbf8;
+  --paper-hover:#f5f4f0;
+  --paper-row-hover:#f8f7f3;
+  --paper-active:#efede7;
+  --surface-elevated:#fffefb;
+  --surface-control:#f4f3ef;
   --ink:#111111;
   --ink-2:#5b5b5b;
   --ink-3:#9a9a9a;
+  --ink-meta:#737373;
+  --ink-disabled:#9aa3a5;
   --rule:#e4e4e4;
   --rule-strong:#111111;
+  --grid-line:#eae8e4;
+  --grid-zero:#c9c3b8;
+  --cal-rule:#edf0ee;
+  --cal-pill:#eef1ef;
   --accent:#e4002b;      /* Swiss red */
+  --focus-ring:#e4002b;
   /* ai coding: 所有盈亏文字与图表统一使用深红盈利深绿亏损 2026/11/06: 18:31 */
   --profit:#9f2d36;
   --loss:#236449;
+  --ht-neutral-color:#656565;
+  --shadow-popover:0 6px 24px rgba(17,17,17,.08);
+  --shadow-pill:0 1px 2px rgba(17,17,17,.08);
+  --backdrop-dim:rgba(17,17,17,.22);
+  --backdrop-dark:rgba(17,17,17,.74);
+  --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  --dur-micro:120ms;
+  --dur-short:220ms;
+  --dur-long:360ms;
+  --ease-out:cubic-bezier(0.22,1,0.36,1);
+  --ease-in:cubic-bezier(0.4,0,1,1);
+  --ease-in-out:cubic-bezier(0.65,0,0.35,1);
   --pad:28px;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -201,12 +232,14 @@ html,body{background:var(--paper);}
 /* ai coding: 限制页面宽度并裁切横向溢出防止苹果手机整页左右滑动 2026/11/06: 16:41 */
 html,body{width:100%;overflow-x:hidden;overscroll-behavior-x:none;}
 @supports(overflow:clip){html,body{overflow-x:clip;}}
+/* ai coding: 统一瞬显键盘焦点环，保证所有交互控件具备清晰焦点反馈 2026/12/23: 16:36 */
+:where(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;}
 /* ai coding: 表格和时间线保留内部横向滚动并阻止滚动传递到整页 2026/11/06: 16:41 */
 .table-scroll,.timeline-card{overscroll-behavior-x:contain;max-width:100%;}
 .chart-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 /* ai coding: 原生系统字体直接绘制首屏中英文 2026/12/21: 09:34 */
 body{
-  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  font-family:var(--font-sans);
   color:var(--ink);
   line-height:1.5;
   font-feature-settings:"tnum" 1;
@@ -222,54 +255,67 @@ body{
 
 /* ai coding: 合并页眉与保存按钮的基础规则 2026/12/21: 09:32 */
 .masthead{margin-bottom:28px;}
-.save-btn{border:0;background:transparent;color:var(--ink-2);padding:8px 0;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;}
+.save-btn{border:0;background:transparent;color:var(--ink-2);padding:8px 6px;border-radius:6px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.save-btn:hover{background:var(--paper-hover);color:var(--ink);}
+.save-btn:active{transform:translateY(1px);}
 
 /* ── Section ── */
-.section{margin-bottom:44px;}
+.section{margin-bottom:44px;min-width:0;max-width:100%;}
+#page{width:100%;max-width:100%;min-width:0;overflow-x:clip;}
+#page>.section:not(.section-export-mode){overflow-x:clip;}
 /* ai coding: 移除章节标题下方的装饰分隔线 2026/10/09: 15:56 */
 .section-head{display:flex;align-items:baseline;gap:14px;padding-bottom:10px;margin-bottom:20px;}
-.section-head .idx{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.04em;}
-.section-head h2{font-size:21px;font-weight:700;letter-spacing:-.01em;}
+.section-head .idx{font-size:13px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;}
+.section-head h2{font-size:21px;font-weight:700;letter-spacing:-.01em;text-wrap:balance;}
 /* ai coding: 概览右侧目录与金额开关水平排列并在图片导出时隐藏 2026/11/07: 14:10 */
 .page-toc{position:relative;margin-left:auto;align-self:center;display:flex;align-items:center;gap:2px;}
 /* ai coding: 增加金额可见开关和密码输入窗口默认隐藏金额片段 2026/11/07: 14:10 */
 body:not([data-money-visible="true"]) .money-value{display:none!important;}
-.money-dialog{margin:auto;padding:20px;border:1px solid var(--rule);border-radius:12px;background:var(--paper);color:var(--ink);width:min(320px,calc(100% - 32px));}
-.money-dialog::backdrop{background:rgba(0,0,0,.2);}
+.money-dialog{margin:auto;padding:20px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);width:min(320px,calc(100% - 32px));box-shadow:var(--shadow-popover);}
+.money-dialog::backdrop{background:var(--backdrop-dim);}
 .money-dialog form{display:grid;gap:12px;}
 .money-dialog label{font-size:14px;}
-.money-dialog input{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--rule);border-radius:6px;}
-.money-dialog button{font:inherit;padding:10px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);}
+.money-dialog input{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface-elevated);color:var(--ink);}
+.money-dialog button{font:inherit;padding:10px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);cursor:pointer;transition:opacity var(--dur-micro) var(--ease-out),background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.money-dialog button:hover{opacity:.88;}
+.money-dialog button:active{transform:translateY(1px);}
 /* ai coding: 密码窗口操作按钮改为右下角取消与确定 2026/11/07: 14:20 */
 .money-dialog-actions{display:flex;justify-content:flex-end;gap:8px;}
 .money-dialog-actions button{padding:9px 18px;min-height:44px;}
 .money-dialog-actions button[type="button"]{background:transparent;color:var(--ink-2);}
-.page-toc-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:transparent;border:0;color:var(--ink-2);cursor:pointer;border-radius:6px;}
+.money-dialog-actions button[type="button"]:hover{background:var(--paper-hover);opacity:1;color:var(--ink);}
+.page-toc-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:transparent;border:0;color:var(--ink-2);cursor:pointer;border-radius:6px;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
 .page-toc-toggle svg{width:20px;height:20px;}
-.page-toc-toggle:hover{background:#f5f5f3;}
-.page-toc-list{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:220px;max-width:calc(100vw - 64px);padding:6px;background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.08);}
-.page-toc-list a{display:block;padding:9px 12px;color:var(--ink);font-size:13px;text-decoration:none;border-radius:5px;}
-.page-toc-list a:hover,.page-toc-list a:focus-visible{background:#f5f5f3;}
+.page-toc-toggle:hover{background:var(--paper-hover);color:var(--ink);}
+.page-toc-toggle:active{transform:translateY(1px);}
+.page-toc-list{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:220px;max-width:calc(100vw - 64px);padding:6px;background:var(--surface-elevated);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--shadow-popover);transform-origin:top right;animation:panel-enter var(--dur-short) var(--ease-out);}
+.page-toc-list[hidden]{display:none!important;}
+.page-toc-list a{display:block;padding:9px 12px;color:var(--ink);font-size:13px;text-decoration:none;border-radius:5px;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out);}
+.page-toc-list a:hover,.page-toc-list a:focus-visible{background:var(--paper-hover);}
+@keyframes panel-enter{from{opacity:0;transform:translateY(-4px) scale(.98);}to{opacity:1;transform:translateY(0) scale(1);}}
+@keyframes fade-rise{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
 .section-export-mode .page-toc{display:none;}
-.section-download-btn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;align-self:center;padding:0;border:0;border-radius:4px;background:transparent;color:var(--ink-3);cursor:pointer;}
-.section-download-btn:hover{background:#f1f1f1;color:var(--ink);}
-.section-download-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.section-download-btn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;align-self:center;padding:0;border:0;border-radius:4px;background:transparent;color:var(--ink-3);cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.section-download-btn:hover{background:var(--paper-hover);color:var(--ink);}
+.section-download-btn:active{transform:translateY(1px);}
+.section-download-btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;}
 .section-download-btn:disabled{cursor:wait;}
 .section-download-btn svg{width:16px;height:16px;display:block;}
-.section.section-export-mode{max-width:none!important;background:#fff;}
+.section.section-export-mode{max-width:none!important;background:var(--surface-elevated);}
 .section.section-export-mode .section-head{flex-wrap:nowrap;gap:14px;}
 .section.section-export-mode .section-head h2{font-size:21px;}
 .section.section-export-mode .table-scroll{overflow:visible!important;}
 /* ai coding: 时间线导出展开完整横向区域并取消固定姓名避免截断截图 2026/11/07: 13:57 */
 .section.section-export-mode .ht-scroll{overflow:visible!important;}
 .section.section-export-mode .ht-name{position:static;}
+.section.section-export-mode .line-ranges{display:none!important;}
 .section:is([data-section="holdings"],[data-section="timeline"]) .section-head h2{touch-action:manipulation;user-select:none;-webkit-user-select:none;}
 .section.section-export-mode table{width:100%;font-size:13px;}
 .section.section-export-mode thead th{padding:12px 16px;font-size:11px;}
 .section.section-export-mode tbody td{padding:11px 16px;}
-.section.section-export-mode .chart-card{padding:24px;}
+.section.section-export-mode .chart-card{padding:24px;min-width:0;max-width:100%;}
 /* ai coding: 将概览标题旁的更新日期设为浅灰小字 2026/11/26: 21:28 */
-.report-timestamp{font-size:11px;color:#737373;white-space:nowrap;}
+.report-timestamp{font-size:11px;color:var(--ink-meta);white-space:nowrap;}
 /* ai coding: 合并日期筛选、概览和统计的重复规则 2026/12/21: 09:32 */
 .date-filter{display:grid;grid-template-columns:max-content max-content auto;align-items:center;gap:12px;margin-top:20px;}
 .date-filter label{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;color:var(--ink-3);white-space:nowrap;}
@@ -286,19 +332,20 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 
 /* ── Chart card ── */
 /* ai coding: 仅移除图表容器边框而不修改图表内部线条 2026/10/09: 15:56 */
-.chart-card{padding:24px;}
+.chart-card{padding:24px;min-width:0;max-width:100%;}
 /* ai coding: 非饼图容器铺满内容区宽度并移除左右内边距，保留饼图和表格原布局 2026/10/09: 16:08 */
 .section[data-section="summary"] > .chart-card,
 .section[data-section="drawdown"] > .chart-card,
 .section[data-section="position"] > .chart-card,
 .section[data-section="ranking"] > .chart-card,
 .section[data-section="closed"] > .chart-card{width:100%;padding-left:0;padding-right:0;}
-.chart-canvas-wrap{position:relative;height:440px;}
-/* ai coding: 资产收益收益率图表高度提高为原来的一点五倍 2026/11/06: 15:46 */
-.section[data-section="summary"] .chart-canvas-wrap{height:660px;}
+.chart-canvas-wrap{position:relative;}
+/* ai coding: 将折线高度直接赋给绘图区，避免时间窗与图例挤压曲线高度 2026/12/23: 17:12 */
+.line-plot{height:410px;}
+.section[data-section="summary"] .line-plot{height:630px;}
 /* ai coding: 时间线与全局盈亏颜色共享变量保留单行端点数字和底部信息 2026/11/06: 18:31 */
-.timeline-card{background:var(--paper);overflow:visible;}
-.holding-timeline{--ht-profit:var(--profit);--ht-loss:var(--loss);--ht-neutral:#656565;}
+.timeline-card{background:var(--paper);overflow:visible;min-width:0;max-width:100%;}
+.holding-timeline{--ht-profit:var(--profit);--ht-loss:var(--loss);--ht-neutral:var(--ht-neutral-color);}
 /* ai coding: 按桌面和移动端设置同屏年数并保留时间线内部横向滚动 2026/11/23: 17:11 */
 .holding-timeline{
   --ht-axis-inset:126px;
@@ -308,8 +355,9 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .ht-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
 .ht-scroll::-webkit-scrollbar{display:none;}
 .ht-canvas{width:calc(var(--ht-export-time-width, var(--ht-time-width)) + var(--ht-axis-inset));}
-.ht-scroll .ht-name{position:sticky;left:0;margin-bottom: 5px;z-index:2;background:var(--paper);}
-.ht-scroll .ht-row[aria-pressed="true"] .ht-name{background:#f5f5f3 !important;}
+.ht-scroll .ht-name{position:sticky;left:0;margin-bottom:5px;z-index:2;background:var(--paper);transition:background-color var(--dur-short) var(--ease-out),color var(--dur-short) var(--ease-out);}
+.ht-scroll .ht-row:hover .ht-name{background:var(--paper-hover);}
+.ht-scroll .ht-row[aria-pressed="true"] .ht-name{background:var(--paper-active)!important;}
 @media(max-width:480px){.holding-timeline{--ht-axis-inset:110px;--ht-years-per-view:var(--ht-mobile-years);}}
 /* ai coding: 在时间线底部绘制可拖动的细滚动条并在章节导出时隐藏 2026/11/23: 17:08 */
 .ht-scrollbar{display:block;width:100%;height:20px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;}
@@ -325,26 +373,36 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .ht-axis span{position:absolute;transform:translateX(-50%);}
 .ht-axis span:first-child{transform:none;}
 .ht-axis span:last-child{transform:translateX(-100%);}
-.ht-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center;width:100%;height:60px;border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer;}
-.ht-row[aria-pressed="true"]{background:#f5f5f3;}
+.ht-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center;width:100%;height:60px;border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer;border-radius:6px;transition:background-color var(--dur-short) var(--ease-out),opacity var(--dur-short) var(--ease-out);}
+.ht-row:hover{background:var(--paper-hover);}
+.ht-row[aria-pressed="true"]{background:var(--paper-active);}
+.ht-row[data-linked="true"]{background:var(--paper-hover);}
+.ht-row[data-linked="true"] .ht-name{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--accent);}
+.ht-row[data-linked="true"] .ht-line::before,.ht-row[data-linked="true"] .ht-line::after{transform:scale(1.25);}
+.ht-row[data-linked="dim"]{opacity:.42;}
 .ht-name{font-size:13px;font-weight:500;color:var(--ink);white-space:nowrap;}
 .ht-track{position:relative;height:56px;margin:0 20px;}
 .ht-line{position:absolute;left:var(--ht-start);width:var(--ht-span);height:2px;top:37px;background:var(--ht-tone);}
-.ht-line::before,.ht-line::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--ht-tone);}
+.ht-line::before,.ht-line::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--ht-tone);transition:transform var(--dur-short) var(--ease-out);}
 .ht-line::before{left:0;}
 .ht-line::after{right:0;}
+.ht-row[aria-pressed="true"] .ht-line::before,.ht-row[aria-pressed="true"] .ht-line::after{transform:scale(1.25);}
 .ht-line.ht-open::after{background:var(--paper);outline:1px solid var(--ht-tone);}
 .ht-annual{position:absolute;left:calc(var(--ht-start) + var(--ht-span));top:14px;transform:translateX(-50%);color:var(--ht-tone);font-size:13px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .ht-detail{margin-top:18px;padding-top:18px;border-top:1px solid var(--rule);min-height:120px;}
+.ht-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}
 .ht-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;}
 .ht-detail-head b{font-weight:500;font-size:18px;color:var(--ink);}
 /* ai coding: 将交易图缩略图对齐详情标题，弹窗内完整展示原图 2026/12/17: 16:13 */
-.ht-picture-preview{display:grid;place-items:center;width:clamp(56px,20vw,104px);height:36px;padding:0;border:none;background:var(--paper);overflow:hidden;cursor:zoom-in;}
+.ht-picture-preview{display:grid;place-items:center;width:clamp(56px,20vw,104px);height:36px;padding:0;border:none;background:var(--paper);overflow:hidden;cursor:zoom-in;border-radius:8px;transition:transform var(--dur-short) var(--ease-out);}
+.ht-picture-preview:hover{transform:scale(1.04);}
+.ht-picture-preview:active{transform:scale(.98);}
 .ht-picture-preview img{display:block;width:100%;height:34px;border-radius:8px;}
-.ht-picture-dialog{margin:auto;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:6px;background:var(--paper);color:var(--ink);}
-.ht-picture-dialog::backdrop{background:rgba(0,0,0,.72);}
+.ht-picture-dialog{margin:auto;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:6px;background:var(--paper);color:var(--ink);animation:panel-enter var(--dur-short) var(--ease-out);}
+.ht-picture-dialog::backdrop{background:var(--backdrop-dark);}
 .ht-picture-dialog form{display:flex;justify-content:flex-end;}
-.ht-picture-dialog button{width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit;font-size:26px;cursor:pointer;}
+.ht-picture-dialog button{width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit;font-size:26px;cursor:pointer;transition:opacity var(--dur-micro) var(--ease-out);}
+.ht-picture-dialog button:hover{opacity:.7;}
 .ht-picture-dialog img{display:block;max-width:100%;max-height:calc(100dvh - 68px);object-fit:contain;margin-inline:auto;}
 /* ai coding: 将时间线详情的八个指标等宽排列为四列两行 2026/12/17: 16:04 */
 .ht-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;}
@@ -360,19 +418,24 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 
 /* ── Table ── */
 /* ai coding: 恢复原表格容器的浅灰细外框 2026/10/09: 16:07 */
-.table-box{border:1px solid var(--rule);padding:0;}
-.table-scroll{overflow-x:auto;}
+.table-box{border:1px solid var(--rule);padding:0;min-width:0;max-width:100%;}
+.table-scroll{overflow-x:auto;width:100%;max-width:100%;min-width:0;}
 /* ai coding: 恢复原表格布局并移除单元格竖向网格线 2026/10/09: 16:07 */
 table{width:100%;border-collapse:collapse;font-size:13px;}
 /* ai coding: 恢复表头下方原有的两像素深色横线 2026/10/09: 16:07 */
-thead th{text-align:center;padding:12px 20px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);border-bottom:2px solid var(--rule-strong);font-weight:600;white-space:nowrap;}
+thead th{text-align:center;padding:12px 20px;font-size:11px;color:var(--ink-2);border-bottom:2px solid var(--rule-strong);font-weight:600;white-space:nowrap;}
 thead th:first-child,tbody td:first-child{text-align:left;}
 thead th:nth-child(2),tbody td.name{text-align:left;}
 /* ai coding: 恢复数据行之间原有的浅灰细横线 2026/10/09: 16:07 */
 tbody td{padding:11px 16px;border-bottom:1px solid var(--rule);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;}
-tbody tr:hover{background:#fafafa;}
+tbody tr{transition:background-color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out);}
+tbody tr:hover{background:var(--paper-row-hover);}
+#holdingsTable tbody tr[data-ticker]{cursor:pointer;}
+#holdingsTable tbody tr[data-selected="true"]{background:var(--paper-active);}
+#holdingsTable tbody tr[data-selected="true"] td.name{background:var(--paper-active);font-weight:600;}
+#holdingsTable tbody tr[data-dim="true"]{opacity:.45;}
 td.name{font-weight:500;text-align:left;}
-tbody tr.summary-row{font-weight:600;background:#fafafa;}
+tbody tr.summary-row{font-weight:600;background:var(--paper-row-hover);}
 /* ai coding: 恢复现金合计行上方原有的深色横线 2026/10/09: 16:07 */
 tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 /* ai coding: 持仓明细容器和表格铺满可用宽度移除外框仅保留表头合计细线 2026/11/06: 18:30 */
@@ -393,29 +456,39 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 #annualReturnsTable th,#annualReturnsTable td{white-space:nowrap!important;overflow-wrap:normal;word-break:normal;}
 @media(max-width:480px){#annualReturnsTable{table-layout:auto;font-size:12px;}#annualReturnsTable th,#annualReturnsTable td{padding-left:4px;padding-right:4px;}#annualReturnsTable tfoot td{padding-left:4px!important;padding-right:4px!important;}}
 
-/* ai coding: 盈亏日历应用留白细线布局保留日月与金额收益率独立切换 2026/11/06: 17:30 */
+/* ai coding: 盈亏日历应用留白细线布局保留日月与金额收益率独立切换并增加滑块指示与切月反馈 2026/12/23: 16:36 */
 .cal-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
-.cal-toggles{display:flex;gap:4px;}
-.cal-btn,.cal-metric-btn{border:0;border-radius:4px;background:transparent;padding:8px 12px;font-size:12px;font-family:inherit;color:var(--ink-3);cursor:pointer;}
-.cal-btn.active,.cal-metric-btn.active{background:#f0f3f1;color:var(--ink);}
+.cal-toggles{position:relative;display:inline-flex;gap:2px;padding:2px;border-radius:6px;background:var(--surface-control);}
+.cal-toggle-pill{position:absolute;top:2px;bottom:2px;left:2px;width:44px;border-radius:4px;background:var(--surface-elevated);box-shadow:var(--shadow-pill);pointer-events:none;transform-origin:left center;transition:transform var(--dur-short) var(--ease-out);}
+.cal-btn,.cal-metric-btn{position:relative;z-index:1;border:0;border-radius:4px;background:transparent;padding:7px 12px;font-size:12px;font-family:inherit;color:var(--ink-3);cursor:pointer;transition:color var(--dur-short) var(--ease-out),background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.cal-btn:hover,.cal-metric-btn:hover{color:var(--ink);}
+.cal-btn:active,.cal-metric-btn:active{transform:translateY(1px);}
+.cal-btn.active,.cal-metric-btn.active{background:var(--cal-pill);color:var(--ink);font-weight:500;}
+.cal-toggles.has-pill .cal-btn.active,.cal-toggles.has-pill .cal-metric-btn.active{background:transparent;}
 .cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
-.cal-nav-btn{background:transparent;border:0;width:40px;height:40px;padding:0;font-size:20px;color:var(--ink-3);cursor:pointer;}
-.cal-title{font-size:18px;font-weight:500;}
+.cal-nav-btn{background:transparent;border:0;border-radius:6px;width:40px;height:40px;padding:0;font-size:20px;color:var(--ink-3);cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.cal-nav-btn:hover{background:var(--paper-hover);color:var(--ink);}
+.cal-nav-btn:active{transform:scale(.94);}
+.cal-title{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;}
 /* ai coding: 日历日视图改为周一至周五五列月视图保持原布局 2026/11/06: 19:49 */
-.cal-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;}
+.cal-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;will-change:transform,opacity;}
 .cal-grid.month{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
-.cal-cell{height:62px;min-width:0;padding:9px 2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:transparent;border:0;border-top:1px solid #edf0ee;color:var(--ink);font-family:inherit;box-sizing:border-box;}
+.cal-cell{height:62px;min-width:0;padding:9px 2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:transparent;border:0;border-top:1px solid var(--cal-rule);color:var(--ink);font-family:inherit;box-sizing:border-box;border-radius:4px;transition:background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
 .cal-cell[data-date]{cursor:pointer;}
-.cal-cell:disabled{color:#9aa3a5;cursor:default;}
+.cal-cell[data-date]:not(:disabled):hover{background:var(--paper-hover);}
+.cal-cell[data-date]:not(:disabled):active{transform:scale(.97);}
+.cal-cell:disabled{color:var(--ink-disabled);cursor:default;}
 .cal-cell .day-num{font-size:12px;font-weight:400;}
 .cal-cell .day-value{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.cal-cell[aria-pressed="true"]{outline:1px solid var(--ink);outline-offset:-1px;border-radius:3px;}
+.cal-cell[aria-pressed="true"]{background:var(--paper-active);outline:1px solid var(--ink);outline-offset:-1px;border-radius:4px;}
+.cal-cell:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px;}
 .cal-cell.weekday{border:0;height:auto;padding:0 0 12px;font-size:11px;color:var(--ink-3);display:block;text-align:center;}
 .cal-grid.month .cal-cell{height:88px;padding:16px 8px;}
 .cal-grid.month .day-num,.cal-grid.month .day-value{font-size:14px;}
 /* ai coding: 日期详情同时展示完整整数盈亏金额和两位小数收益率 2026/11/06: 17:30 */
-.cal-detail{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid #edf0ee;font-size:12px;}
-.cal-detail-date{color:var(--ink-3);}
+.cal-detail{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--cal-rule);font-size:12px;}
+.cal-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}
+.cal-detail-date{color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .cal-detail-values{display:flex;gap:18px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 @media(max-width:600px){
   .cal-controls{gap:8px;}
@@ -429,9 +502,8 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 }
 
 @media (max-width:880px){
-  .chart-canvas-wrap{height:360px;}
-/* ai coding: 资产收益收益率图表高度提高为原来的一点五倍 2026/11/06: 15:46 */
-.section[data-section="summary"] .chart-canvas-wrap{height:540px;}
+  .line-plot{height:330px;}
+.section[data-section="summary"] .line-plot{height:510px;}
 }
 @media (max-width:600px){
   :root{--pad:10px;}
@@ -447,11 +519,9 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   .cell{padding:9px 4px;}
   .cell .val{font-size:26px;margin-top:6px;white-space:nowrap;}
   .chart-card{padding:14px;}
-  /* ai coding: 移动端两个饼图改为并排两列并保持原始比例 2026/08/30: 08:52 */
-  /* ai coding: 折线图增加读数区后保持足够绘图区高度 2026/11/06: 15:44 */
-  .chart-canvas-wrap{height:270px;}
-/* ai coding: 资产收益收益率图表高度提高为原来的一点五倍 2026/11/06: 15:46 */
-.section[data-section="summary"] .chart-canvas-wrap{height:405px;}
+  /* ai coding: 移动端保留原绘图区高度，不受时间窗与图例栏压缩 2026/12/23: 17:12 */
+  .line-plot{height:225px;}
+.section[data-section="summary"] .line-plot{height:360px;}
   /* ai coding: 移动端统计摘要保留三列并移除全部分隔线 2026/10/09: 15:56 */
   table{font-size:11px;}
   thead th{padding:8px;font-size:9px;text-align:center;}
@@ -462,8 +532,9 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   .section[data-section="position"] .chart-card{margin-left:0;margin-right:0;width:100%;padding:8px 0 0;}
   /* ai coding: 持仓明细表公司名称列在移动端横向滚动时吸附固定，覆盖左侧市场列 2026/11/06: 15:17 */
   .table-scroll thead th:nth-child(2){position:sticky;left:0;z-index:2;background:var(--paper);}
-  .table-scroll tbody td.name{position:sticky;left:0;z-index:1;background:#fcfbf8}
-  .table-scroll tbody tr:hover td.name,.table-scroll tbody tr.summary-row td.name{background:var(--paper);}
+  .table-scroll tbody td.name{position:sticky;left:0;z-index:1;background:var(--paper);}
+  .table-scroll tbody tr:hover td.name,.table-scroll tbody tr.summary-row td.name{background:var(--paper-row-hover);}
+  .table-scroll tbody tr[data-selected="true"] td.name{background:var(--paper-active);}
 }
 /* ai coding: 三个折线图统一标题读数和绘图区间距各保留十二像素 2026/11/06: 16:40 */
 .section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) .section-head{padding-bottom:0;margin-bottom:0;}
@@ -481,19 +552,19 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
 }
 
 /* ai coding: 日期控件缩窄并用固定格式文本覆盖系统本地化日期显示 2026/11/06: 16:42 */
-.date-input-shell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:108px;height:36px;background:#f6f6f6;border-radius:6px;flex:none;font-size:12px;font-variant-numeric:tabular-nums;}
+.date-input-shell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:108px;height:36px;background:var(--surface-control);border-radius:6px;flex:none;font-size:12px;font-variant-numeric:tabular-nums;transition:background-color var(--dur-micro) var(--ease-out);}
+.date-input-shell:hover{background:var(--paper-active);}
 .date-filter .date-input-shell input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;cursor:pointer;}
-.date-input-shell:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
+.date-input-shell:focus-within{outline:2px solid var(--focus-ring);outline-offset:2px;}
 @media(max-width:600px){.date-input-shell{width:86px;font-size:10px;}}
 
 /* ai coding: 市场分组比例条和标的列表响应手机尺寸并支持选中关联色段 2026/11/06: 17:09 */
 
-#portfolioAllocation{--ink:light-dark(#202a2d,#e8eff1);--muted:light-dark(#7e898d,#a1afb6);background:var(--paper);color:var(--ink);padding:12px 0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;box-sizing:border-box;}
-#portfolioAllocation .market-labels,#portfolioAllocation .bar{display:flex;gap:5px;}#portfolioAllocation .market-label{min-width:0;font-size:12px;line-height:1.5;margin-bottom:10px;}#portfolioAllocation .market-label span{display:block;color:var(--muted);font-variant-numeric:tabular-nums;}
-#portfolioAllocation .bar{height:32px;margin-bottom:28px;}#portfolioAllocation .market-segments{display:flex;min-width:0;}#portfolioAllocation .segment{min-width:0;box-sizing:border-box;border-right:1px solid var(--paper);transition:opacity .18s;}#portfolioAllocation .segment:last-child{border-right:0;}#portfolioAllocation .segment.active{box-shadow:inset 0 0 0 2px var(--ink);}#portfolioAllocation .segment.dim{opacity:.4;}
-#portfolioAllocation .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;}#portfolioAllocation .market-list{display:grid;align-content:start;gap:2px;}#portfolioAllocation .entry{width:100%;display:grid;grid-template-columns:8px minmax(0,1fr) 54px;align-items:center;gap:10px;min-height:44px;padding:4px 0;background:transparent;border:0;text-align:left;font:12px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);box-sizing:border-box;}#portfolioAllocation .swatch{width:8px;height:8px;border-radius:1px;}#portfolioAllocation .name{line-height:1.5;overflow-wrap:anywhere;}#portfolioAllocation .pct{text-align:right;font-variant-numeric:tabular-nums;}#portfolioAllocation .entry[aria-pressed=true] .name{text-decoration:underline;text-underline-offset:5px;}#portfolioAllocation .market-list-head{font-size:11px;color:var(--muted);margin-bottom:6px;}
+#portfolioAllocation{--alloc-ink:light-dark(#202a2d,#e8eff1);--alloc-muted:light-dark(#7e898d,#a1afb6);background:var(--paper);color:var(--alloc-ink);padding:12px 0;font-family:var(--font-sans);box-sizing:border-box;}
+#portfolioAllocation .market-labels,#portfolioAllocation .bar{display:flex;gap:5px;}#portfolioAllocation .market-label{min-width:0;font-size:12px;line-height:1.5;margin-bottom:10px;}#portfolioAllocation .market-label span{display:block;color:var(--alloc-muted);font-variant-numeric:tabular-nums;}
+#portfolioAllocation .bar{height:32px;margin-bottom:28px;}#portfolioAllocation .market-segments{display:flex;min-width:0;border-radius:3px;overflow:hidden;}#portfolioAllocation .segment{min-width:0;box-sizing:border-box;border-right:1px solid var(--paper);cursor:pointer;transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out);}#portfolioAllocation .segment:last-child{border-right:0;}#portfolioAllocation .segment.active{box-shadow:inset 0 0 0 2px var(--alloc-ink);}#portfolioAllocation .segment.dim{opacity:.32;}#portfolioAllocation .segment:hover{opacity:.92;}
+#portfolioAllocation .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;}#portfolioAllocation .market-list{display:grid;align-content:start;gap:2px;}#portfolioAllocation .entry{display:grid;grid-template-columns:8px minmax(0,1fr) 54px;align-items:center;gap:10px;min-height:44px;padding:4px 8px;margin-inline:-8px;width:calc(100% + 16px);border-radius:6px;background:transparent;border:0;text-align:left;font:12px var(--font-sans);color:var(--alloc-ink);box-sizing:border-box;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}#portfolioAllocation .entry:hover{background:var(--paper-hover);}#portfolioAllocation .entry:active{transform:translateY(1px);}#portfolioAllocation .entry.dim{opacity:.42;}#portfolioAllocation .swatch{width:8px;height:8px;border-radius:2px;transition:transform var(--dur-short) var(--ease-out);}#portfolioAllocation .entry[aria-pressed=true] .swatch{transform:scale(1.25);}#portfolioAllocation .name{line-height:1.5;overflow-wrap:anywhere;}#portfolioAllocation .pct{text-align:right;font-variant-numeric:tabular-nums;}#portfolioAllocation .entry[aria-pressed=true]{background:var(--paper-active);}#portfolioAllocation .entry[aria-pressed=true] .name{text-decoration:underline;text-underline-offset:5px;}#portfolioAllocation .market-list-head{font-size:11px;color:var(--alloc-muted);margin-bottom:6px;}
 @media(max-width:460px){#portfolioAllocation{padding:8px 0;}#portfolioAllocation .bar{height:28px;}#portfolioAllocation .legend{grid-template-columns:minmax(0,1fr);gap:20px;}}
-@media(prefers-reduced-motion:reduce){#portfolioAllocation .segment{transition:none;}}
 
 /* ai coding: 增加白底柔影和暖灰卡片主题且横向不加内边距避免重复组件边距 2026/11/06: 19:16 */
 #page[data-theme="soft_shadow"],#page[data-theme="warm_gray"]{--module-fill:#fff;--module-border:#eeeeec;--module-shadow:0 3px 14px rgba(30,35,30,.055);}
@@ -505,33 +576,65 @@ tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}
   #page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section{padding-top:18px;padding-bottom:18px;}
   #page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section > .section-head{margin-left:12px;margin-right:12px;}
 }
-/* ai coding: 为原生折线和横向排行设置布局，按金额状态切换已预渲染内容 2026/12/21: 09:34 */
+/* ai coding: 为双层原生折线、时间窗切换条与横向排行联动设置布局与反馈 2026/12/23: 16:36 */
 #page>.section{margin-inline:var(--section-out,0px);width:calc(100% - 2 * var(--section-out,0px))}
 #page>.section>:not(.section-head){margin-inline:var(--section-in,0px);width:calc(100% - 2 * var(--section-in,0px))}
 body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}
-.line-host{height:100%;display:grid;grid-template:"reading legend" minmax(24px,auto) "plot plot" 1fr / 1fr auto;}
-.line-reading{grid-area:reading;align-self:center;font-size:11px;font-variant-numeric:tabular-nums;}
+.line-host{display:grid;grid-template:"reading legend" minmax(28px,auto) "plot plot" auto / minmax(0,1fr) auto;row-gap:6px;}
+.line-reading{grid-area:reading;align-self:center;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;min-width:0;min-height:22px;transition:color var(--dur-micro) var(--ease-out);}
+.line-reading-date{color:var(--ink-2);font-size:11px;}
+.line-reading-item{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;}
+.line-reading-swatch{width:6px;height:6px;border-radius:50%;display:inline-block;transform:translateY(-1px);flex:none;}
+.line-reading-name{color:var(--ink-2);font-size:11px;}
+.line-reading-val{font-weight:600;color:var(--ink);}
+.line-reading-delta{font-size:11px;font-weight:500;}
+.line-reading-delta.up{color:var(--profit);}
+.line-reading-delta.down{color:var(--loss);}
+.line-reading-badge{font-size:10px;color:var(--ink-2);background:var(--surface-control);padding:1px 6px;border-radius:4px;}
+.line-reading-hint{font-size:10px;color:var(--ink-3);}
 .line-legend{grid-area:legend;display:flex;align-items:center;justify-content:flex-end;gap:4px;}
-.line-legend button{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:4px 6px;cursor:pointer;}
-.line-legend button::before{content:"";width:14px;height:2px;background:var(--line);}
-.line-legend button[aria-pressed="false"]{opacity:.48;}
-.line-plot{grid-area:plot;position:relative;min-width:0;min-height:0;touch-action:pan-y;cursor:crosshair;}
+.line-legend button{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:6px;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:5px 8px;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.line-legend button:hover{background:var(--paper-hover);color:var(--ink);}
+.line-legend button:active{transform:translateY(1px);}
+.line-legend button::before{content:"";width:12px;height:2px;border-radius:1px;background:var(--line);transition:opacity var(--dur-short) var(--ease-out);}
+.line-legend button[aria-pressed="false"]{opacity:.42;}
+.line-plot{grid-area:plot;position:relative;min-width:0;min-height:0;touch-action:pan-y;cursor:crosshair;border-radius:4px;}
+.line-plot:focus-visible{outline-offset:4px;}
 .line-plot canvas,.line-plot svg{display:block;width:100%;height:100%;}
+.line-plot .line-layer-overlay{position:absolute;inset:0;pointer-events:none;}
 .line-plot svg{height:calc(100% - 24px);}
-.line-dates{position:absolute;bottom:15px;inset-inline:0;display:flex;justify-content:space-between;font-size:10px;color:var(--ink-2);}
-.rank-row,.closed-row{display:grid;align-items:center;grid-template-columns:minmax(96px,172px) minmax(0,1fr) minmax(62px,96px);min-height:44px;font-size:12px;gap:8px;}
+.line-dates{position:absolute;bottom:15px;inset-inline:0;display:flex;justify-content:space-between;font-size:10px;color:var(--ink-2);font-variant-numeric:tabular-nums;}
+.line-ranges{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:4px var(--ranges-out,0px) 12px;width:calc(100% - 2 * var(--ranges-out,0px));padding-inline:2px;}
+.line-range-group{position:relative;display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:6px;background:var(--surface-control);}
+.line-range-pill{position:absolute;top:2px;bottom:2px;left:2px;width:44px;border-radius:4px;background:var(--surface-elevated);box-shadow:var(--shadow-pill);pointer-events:none;transform-origin:left center;transition:transform var(--dur-short) var(--ease-out);}
+.line-range-btn{position:relative;z-index:1;border:0;border-radius:4px;background:transparent;color:var(--ink-3);font:inherit;font-size:11px;padding:4px 9px;min-height:26px;cursor:pointer;white-space:nowrap;transition:color var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.line-range-btn:hover{color:var(--ink);}
+.line-range-btn:active{transform:translateY(1px);}
+.line-range-btn[aria-pressed="true"]{color:var(--ink);font-weight:600;}
+.line-range-meta{font-size:10px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.line-reset-btn{border:0;border-radius:4px;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:4px 8px;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.line-reset-btn:hover{background:var(--paper-hover);color:var(--ink);}
+.line-reset-btn:active{transform:translateY(1px);}
+.rank-row,.closed-row{display:grid;align-items:center;grid-template-columns:minmax(96px,172px) minmax(0,1fr) minmax(62px,96px);min-height:44px;font-size:12px;gap:8px;padding-inline:8px;margin-inline:-8px;width:calc(100% + 16px);border-radius:6px;transition:background-color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}
+.rank-row[data-ticker]{cursor:pointer;}
+.rank-row[data-ticker]:hover,.closed-row:hover{background:var(--paper-hover);}
+.rank-row[data-ticker]:active{transform:translateY(1px);}
+.rank-row[data-selected="true"]{background:var(--paper-active);}
+.rank-row[data-selected="true"]>span:first-child{color:var(--ink);font-weight:600;}
+.rank-row[data-dim="true"]{opacity:.36;}
 .rank-row>span:last-child,.closed-row>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;}
 .rank-row>span:first-child,.closed-row>span:first-child{color:var(--ink-2);overflow-wrap:anywhere;}
 .rank-plot{height:100%;position:relative;background:linear-gradient(var(--rule),var(--rule)) center/1px 100% no-repeat;}
 .rank-line,.closed-bar{position:absolute;inset:50% auto auto 0;color:var(--ink-3);}
-.rank-line::before,.rank-line::after,.closed-bar::before{position:absolute;content:"";background:currentColor;transform:translateY(-50%);}
+.rank-line::before,.rank-line::after,.closed-bar::before{position:absolute;content:"";background:currentColor;transform:translateY(-50%);transition:transform var(--dur-short) var(--ease-out);}
 .rank-line,.closed-bar{right:0;}
 .rank-line.up,.closed-row.up .closed-bar{color:var(--profit);}
 .rank-line.down,.closed-row.down .closed-bar{color:var(--loss);}
 .rank-line::before,.closed-bar::before{left:var(--left);width:var(--span);height:1.5px;}
 .rank-line::after{left:var(--end);width:7px;height:7px;border-radius:50%;transform:translate(-50%,-50%);}
+.rank-row[data-selected="true"] .rank-line::after{transform:translate(-50%,-50%) scale(1.38);}
 .closed-bar::before{height:12px;}
-.rank-axis{color:var(--ink-2);font-size:10px;padding-top:8px;}
+.rank-axis{color:var(--ink-2);font-size:10px;padding-top:8px;cursor:default;}
 .rank-axis>div{display:grid;grid-template-columns:1fr auto 1fr;}
 .rank-axis>div span:nth-child(3){text-align:right;}
 .rank-axis>div span:last-child{grid-column:1/-1;text-align:center;margin-top:5px;}
@@ -540,11 +643,17 @@ body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}
 #annualReturnsTable :is(tbody,tfoot) td:last-child,#annualReturnsTable tbody .up,#annualReturnsTable tbody .down{font-weight:600;}
 #annualReturnsTable th:first-child,#annualReturnsTable tbody td:first-child{text-align:left;}
 @media(max-width:600px){
-  .line-host{grid-template:"reading" 24px "plot" 1fr "legend" auto / 1fr;}
-  .line-reading{font-size:clamp(8px,2.5vw,11px);}
-  .line-legend{justify-content:center;}
-  .line-legend button{padding-block:6px;}
-  .rank-row,.closed-row{grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(52px,20%);}
+  .line-host{grid-template:"reading" minmax(28px,auto) "plot" auto "legend" auto / minmax(0,1fr);}
+  .line-reading{font-size:11px;gap:2px 8px;}
+  .line-legend{justify-content:center;flex-wrap:wrap;}
+  .line-legend button{padding:6px 10px;min-height:36px;}
+  .line-range-btn{padding:6px 10px;min-height:32px;}
+  .line-range-meta{display:none;}
+  .rank-row,.closed-row{grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(52px,20%);margin-inline:0;width:100%;padding-inline:4px;}
+  #portfolioAllocation .entry{margin-inline:0;width:100%;padding-inline:4px;}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}
 }
 __COMPONENT_STYLES__
 </style>
@@ -966,65 +1075,378 @@ function refreshVisibility() {
 }
 
 // @section allocation
-// ai coding: 通过事件委托保持静态结构分布和切换日期后的色段联动 2026/12/21: 09:32
+// ai coding: 跨模块联动状态：结构条、标的列表、排行、持仓明细与时间线共享选中与悬停态 2026/12/23: 16:36
+let selectedTicker = null;
+let hoveredTicker = null;
+function applyTickerLinkage() {
+  const active = hoveredTicker || selectedTicker;
+  const allocRoot = document.getElementById('portfolioAllocation');
+  if (allocRoot) {
+    allocRoot.querySelectorAll('.segment').forEach(segment => {
+      const match = !!active && segment.dataset.name === active;
+      segment.classList.toggle('active', match);
+      segment.classList.toggle('dim', !!active && !match);
+    });
+    allocRoot.querySelectorAll('.entry').forEach(button => {
+      const match = !!active && button.dataset.name === active;
+      button.setAttribute('aria-pressed', String(!!selectedTicker && button.dataset.name === selectedTicker));
+      button.classList.toggle('dim', !!active && !match);
+    });
+  }
+  const rankRoot = document.getElementById('chartRanking');
+  if (rankRoot) {
+    rankRoot.querySelectorAll('.rank-row[data-ticker]').forEach(row => {
+      const match = !!active && row.dataset.ticker === active;
+      row.dataset.selected = match ? 'true' : 'false';
+      row.dataset.dim = active && !match ? 'true' : 'false';
+      row.setAttribute('aria-pressed', String(!!selectedTicker && row.dataset.ticker === selectedTicker));
+    });
+  }
+  const holdingsBody = document.getElementById('holdingsBody');
+  if (holdingsBody) {
+    holdingsBody.querySelectorAll('tr[data-ticker]').forEach(row => {
+      const match = !!active && row.dataset.ticker === active;
+      row.dataset.selected = match ? 'true' : 'false';
+      row.dataset.dim = active && !match ? 'true' : 'false';
+    });
+  }
+  const timeline = document.getElementById('holdingTimeline');
+  if (timeline) {
+    let anyMatch = false;
+    timeline.querySelectorAll('.ht-row').forEach(row => {
+      const rowName = row.querySelector('.ht-name')?.textContent?.trim() || '';
+      const match = !!active && (rowName === active || rowName.startsWith(active) || active.startsWith(rowName));
+      if (match) anyMatch = true;
+    });
+    timeline.querySelectorAll('.ht-row').forEach(row => {
+      const rowName = row.querySelector('.ht-name')?.textContent?.trim() || '';
+      const match = !!active && (rowName === active || rowName.startsWith(active) || active.startsWith(rowName));
+      if (!anyMatch) delete row.dataset.linked;
+      else row.dataset.linked = match ? 'true' : 'dim';
+    });
+  }
+}
+function toggleTicker(name) {
+  if (!name) return;
+  selectedTicker = selectedTicker === name ? null : name;
+  applyTickerLinkage();
+}
+function setHoverTicker(name) {
+  if (window.matchMedia?.('(hover: none)').matches) return;
+  if (hoveredTicker === name) return;
+  hoveredTicker = name || null;
+  applyTickerLinkage();
+}
 document.getElementById('portfolioAllocation')?.addEventListener('click', event => {
-  const entry = event.target.closest('.entry');
-  if (!entry) return;
-  const root = event.currentTarget;
-  const name = entry.getAttribute('aria-pressed') === 'true' ? null : entry.dataset.name;
-  root.querySelectorAll('.segment').forEach(segment => {
-    segment.classList.toggle('active', name === segment.dataset.name);
-    segment.classList.toggle('dim', !!name && name !== segment.dataset.name);
-  });
-  root.querySelectorAll('.entry').forEach(button =>
-    button.setAttribute('aria-pressed', String(name === button.dataset.name)));
+  const target = event.target.closest('.entry, .segment');
+  if (target?.dataset.name) toggleTicker(target.dataset.name);
+});
+document.getElementById('portfolioAllocation')?.addEventListener('keydown', event => {
+  const segment = event.target.closest('.segment');
+  if (!segment || (event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  toggleTicker(segment.dataset.name);
+});
+document.getElementById('portfolioAllocation')?.addEventListener('pointerover', event => {
+  const target = event.target.closest('.entry, .segment');
+  if (target?.dataset.name) setHoverTicker(target.dataset.name);
+});
+document.getElementById('portfolioAllocation')?.addEventListener('pointerleave', () => setHoverTicker(null));
+document.getElementById('chartRanking')?.addEventListener('click', event => {
+  const row = event.target.closest('.rank-row[data-ticker]');
+  if (row) toggleTicker(row.dataset.ticker);
+});
+document.getElementById('chartRanking')?.addEventListener('keydown', event => {
+  const row = event.target.closest('.rank-row[data-ticker]');
+  if (!row || (event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  toggleTicker(row.dataset.ticker);
+});
+document.getElementById('chartRanking')?.addEventListener('pointerover', event => {
+  const row = event.target.closest('.rank-row[data-ticker]');
+  if (row) setHoverTicker(row.dataset.ticker);
+});
+document.getElementById('chartRanking')?.addEventListener('pointerleave', () => setHoverTicker(null));
+document.getElementById('holdingsBody')?.addEventListener('click', event => {
+  const row = event.target.closest('tr[data-ticker]');
+  if (row) toggleTicker(row.dataset.ticker);
+});
+document.getElementById('holdingsBody')?.addEventListener('pointerover', event => {
+  const row = event.target.closest('tr[data-ticker]');
+  if (row) setHoverTicker(row.dataset.ticker);
+});
+document.getElementById('holdingsBody')?.addEventListener('pointerleave', () => setHoverTicker(null));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && (selectedTicker || hoveredTicker)) { selectedTicker = null; hoveredTicker = null; applyTickerLinkage(); }
 });
 // @endsection
 
 const lineCharts = new Map();
 // @section line_charts
-// ai coding: 使用原生画布绘制折线、固定读数和吸附十字光标，并支持拖动缩放 2026/12/21: 09:32
+// ai coding: 双层原生画布折线引擎：真实时间轴、断档虚线、0轴锚点、渐隐填充、磁吸光标、区间对比、快捷时间窗与多图联动 2026/12/23: 16:36
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const dayNums = data.d.map(s => Date.parse(s + 'T00:00:00Z') / 86400000);
+let syncedHover = null;
+let activeRangePreset = 'all';
+const syncChartCursor = (sourceHost, index) => {
+  syncedHover = index == null ? null : { sourceHost, index };
+  lineCharts.forEach((entry, host) => {
+    if (host !== sourceHost) entry.syncCursor?.(index);
+  });
+};
+const syncChartWindow = (preset, sourceHost) => {
+  activeRangePreset = preset;
+  lineCharts.forEach(entry => {
+    entry.applyPreset?.(preset, sourceHost);
+  });
+};
+function parseRgbTriplet(cssColor) {
+  const m = String(cssColor || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+  if (!m) return [252, 251, 248];
+  if (m[4] !== undefined && Number(m[4]) === 0) return [252, 251, 248];
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+function hexToRgb(hex) {
+  const clean = String(hex || '').trim().replace('#', '');
+  if (clean.length === 3) return [parseInt(clean[0]+clean[0],16), parseInt(clean[1]+clean[1],16), parseInt(clean[2]+clean[2],16)];
+  if (clean.length !== 6) return [17, 17, 17];
+  return [parseInt(clean.slice(0,2),16), parseInt(clean.slice(2,4),16), parseInt(clean.slice(4,6),16)];
+}
+function positionPill(group, pill, activeBtn) {
+  if (!group || !pill || !activeBtn) return;
+  const gRect = group.getBoundingClientRect();
+  const bRect = activeBtn.getBoundingClientRect();
+  if (!bRect.width) return;
+  const dx = bRect.left - gRect.left - 2;
+  const sx = bRect.width / 44;
+  pill.style.transform = `translateX(${dx.toFixed(2)}px) scaleX(${sx.toFixed(4)})`;
+}
 function mountLineChart(host, lines, options) {
   const plot = host.querySelector('.line-plot');
   const reading = host.querySelector('.line-reading');
   const legend = host.querySelector('.line-legend');
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  canvas.setAttribute('aria-hidden', 'true');
-  plot.replaceChildren(canvas);
-  let start, end, low, high, index, cursor, width, height, zoomWidth, scales;
-  let shown = [];
-  let drag = null;
-  let touch = null;
-  let timer;
-  let frame;
-  const dateLabel = date => date.slice(5).replace('-', '/');
+  let rangesBar = options.ranges ? document.getElementById('chartRangesBar') : null;
+  const baseCanvas = document.createElement('canvas');
+  const overlayCanvas = document.createElement('canvas');
+  baseCanvas.className = 'line-layer-base';
+  overlayCanvas.className = 'line-layer-overlay';
+  const baseCtx = baseCanvas.getContext('2d');
+  const ovCtx = overlayCanvas.getContext('2d');
+  if (!baseCtx || !ovCtx) return;
+  baseCanvas.setAttribute('aria-hidden', 'true');
+  overlayCanvas.setAttribute('aria-hidden', 'true');
+  plot.replaceChildren(baseCanvas, overlayCanvas);
+
+  let start, end, low, high, animLow, animHigh;
+  let index, cursorActive = false, externalIndex = null;
+  let width = 0, height = 0, dpr = 1;
+  let zoomWidth = 0;
+  let targetScales = [[0, 1], [0, 1]];
+  let currScales = [[0, 1], [0, 1]];
+  let shown = [], seriesAlpha = lines.map(() => 0);
+  let drag = null, brush = null, touch = null, timer = 0;
+  let animX = null, animY = null, animAlpha = 0, lastFrameTime = 0, rafId = 0;
+  let baseDirty = true, lastReadoutKey = '';
+  let bgRgb = [252, 251, 248], paperColor = '#fcfbf8', inkColor = '#111111', ink2Color = '#5b5b5b', ink3Color = '#9a9a9a', inkMetaColor = '#737373', gridLineColor = '#eae8e4', gridZeroColor = '#c9c3b8', ruleColor = '#e4e4e4', profitColor = '#9f2d36', lossColor = '#236449', fontSans = 'system-ui, sans-serif';
+  let rangeGroup = null, rangePill = null, rangeMeta = null, resetBtn = null, presetButtons = [];
+
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const step = () => Math.max(1, high - low);
-  const px = i => high === low ? width / 2 : (i - low) / step() * (width - 2) + 1;
-  const py = (value, axis) => {
-    const [min, max] = scales[axis];
-    return 18 + (max - value) / (max - min) * (height - 54);
+  const dateLabel = date => date.slice(5).replace('-', '/');
+  const padTop = 20, padBottom = 34;
+  const plotLeft = () => 2;
+  const plotRight = () => Math.max(4, width - 2);
+  const plotWidth = () => Math.max(1, plotRight() - plotLeft());
+  const plotBottom = () => Math.max(padTop + 20, height - padBottom);
+  const dayAt = frac => {
+    const f = clamp(frac, 0, dayNums.length - 1);
+    const i0 = Math.floor(f), i1 = Math.min(dayNums.length - 1, i0 + 1);
+    return dayNums[i0] + (dayNums[i1] - dayNums[i0]) * (f - i0);
   };
-  const indexAt = x => clamp(Math.round(low + x / Math.max(1, width) * (high - low)), low, high);
-  const label = (value, line) => value.toFixed(2) + line.unit;
+  const px = i => {
+    if (animHigh <= animLow) return width / 2;
+    const ld = dayAt(animLow), rd = dayAt(animHigh);
+    const span = Math.max(0.001, rd - ld);
+    return plotLeft() + (dayAt(i) - ld) / span * plotWidth();
+  };
+  const py = (value, axis = 0) => {
+    const [min, max] = currScales[axis];
+    return padTop + (max - value) / Math.max(1e-9, max - min) * (plotBottom() - padTop);
+  };
+  const indexAt = x => {
+    if (low === high) return low;
+    let lo = low, hi = high;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (px(mid) < x) lo = mid;
+      else hi = mid;
+    }
+    return Math.abs(px(lo) - x) <= Math.abs(px(hi) - x) ? lo : hi;
+  };
+  const fmtValue = (value, line) => (line.unit === '%' && value > 0 && options.signed ? '+' : '') + value.toFixed(2) + line.unit;
+  const fmtDelta = (value, unit) => (value > 0 ? '+' : '') + value.toFixed(2) + unit;
   const defaultIndex = () => {
     if (!options.area) return high;
     let min = Infinity, result = high;
     for (let i = low; i <= high; i++) {
-      if (lines[0].values[i] < min) { min = lines[0].values[i]; result = i; }
+      if (Number.isFinite(lines[0].values[i]) && lines[0].values[i] < min) { min = lines[0].values[i]; result = i; }
     }
     return result;
   };
+  function readThemeTokens() {
+    const cs = getComputedStyle(document.documentElement);
+    paperColor = cs.getPropertyValue('--paper').trim() || paperColor;
+    inkColor = cs.getPropertyValue('--ink').trim() || inkColor;
+    ink2Color = cs.getPropertyValue('--ink-2').trim() || ink2Color;
+    ink3Color = cs.getPropertyValue('--ink-3').trim() || ink3Color;
+    inkMetaColor = cs.getPropertyValue('--ink-meta').trim() || inkMetaColor;
+    gridLineColor = cs.getPropertyValue('--grid-line').trim() || gridLineColor;
+    gridZeroColor = cs.getPropertyValue('--grid-zero').trim() || gridZeroColor;
+    ruleColor = cs.getPropertyValue('--rule').trim() || ruleColor;
+    profitColor = cs.getPropertyValue('--profit').trim() || profitColor;
+    lossColor = cs.getPropertyValue('--loss').trim() || lossColor;
+    fontSans = cs.getPropertyValue('--font-sans').trim() || fontSans;
+    const section = host.closest('.section') || document.body;
+    const rawBg = getComputedStyle(section).backgroundColor;
+    const parsed = parseRgbTriplet(rawBg);
+    bgRgb = rawBg && rawBg !== 'transparent' && !rawBg.endsWith(', 0)') ? parsed : hexToRgb(paperColor);
+  }
+  function computePresets() {
+    if (start == null || end == null || end <= start) return [];
+    const endDay = dayNums[end];
+    const endYear = data.d[end].slice(0, 4);
+    const findFrom = minDay => {
+      for (let i = start; i <= end; i++) if (dayNums[i] >= minDay) return i;
+      return start;
+    };
+    const defs = [
+      { id: '1m', label: '1月', first: findFrom(endDay - 31) },
+      { id: '3m', label: '3月', first: findFrom(endDay - 92) },
+      { id: '6m', label: '6月', first: findFrom(endDay - 183) },
+    ];
+    if (data.d[start].slice(0, 4) !== endYear) {
+      const ytd = data.d.findIndex((d, i) => i >= start && i <= end && d.startsWith(endYear));
+      if (ytd > start) defs.push({ id: 'ytd', label: '今年', first: ytd });
+    }
+    defs.push({ id: 'all', label: '全部', first: start });
+    return defs;
+  }
+  function syncRangeUi() {
+    if (!rangesBar) return;
+    const isZoomed = low > start || high < end;
+    if (resetBtn) resetBtn.hidden = !isZoomed && !brush;
+    if (rangeMeta) rangeMeta.textContent = `${dateLabel(data.d[low])} – ${dateLabel(data.d[high])} · ${high - low + 1}点`;
+    let activeBtn = null;
+    presetButtons.forEach(btn => {
+      const pressed = btn.dataset.preset === activeRangePreset;
+      btn.setAttribute('aria-pressed', String(pressed));
+      if (pressed) activeBtn = btn;
+    });
+    positionPill(rangeGroup, rangePill, activeBtn);
+  }
+  function buildRangesBar() {
+    if (!options.ranges) return;
+    if (!rangesBar) {
+      const targetSection = host.closest('.section');
+      rangesBar = document.createElement('div');
+      rangesBar.className = 'line-ranges';
+      rangesBar.id = 'chartRangesBar';
+      if (targetSection) {
+        const outMargin = getComputedStyle(targetSection).getPropertyValue('--section-out').trim();
+        if (outMargin) rangesBar.style.setProperty('--ranges-out', outMargin);
+        targetSection.before(rangesBar);
+      } else {
+        host.before(rangesBar);
+      }
+    }
+    const defs = computePresets();
+    rangeGroup = document.createElement('div');
+    rangeGroup.className = 'line-range-group';
+    rangeGroup.setAttribute('role', 'group');
+    rangeGroup.setAttribute('aria-label', '时间范围');
+    rangePill = document.createElement('i');
+    rangePill.className = 'line-range-pill';
+    rangePill.setAttribute('aria-hidden', 'true');
+    rangeGroup.append(rangePill);
+    presetButtons = defs.map(def => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'line-range-btn';
+      btn.dataset.preset = def.id;
+      btn.textContent = def.label;
+      btn.setAttribute('aria-pressed', String(def.id === activeRangePreset));
+      btn.onclick = () => {
+        brush = null;
+        syncChartWindow(def.id, host);
+      };
+      rangeGroup.append(btn);
+      return btn;
+    });
+    const right = document.createElement('div');
+    right.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;';
+    resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'line-reset-btn';
+    resetBtn.textContent = '重置视图';
+    resetBtn.hidden = true;
+    resetBtn.onclick = () => {
+      brush = null;
+      syncChartWindow('all', host);
+    };
+    rangeMeta = document.createElement('span');
+    rangeMeta.className = 'line-range-meta';
+    right.append(rangeMeta, resetBtn);
+    rangesBar.replaceChildren(right, rangeGroup);
+    requestAnimationFrame(syncRangeUi);
+  }
+  function computeTargetScales() {
+    const active = lines.flatMap((line, i) => {
+      if (!shown[i] && seriesAlpha[i] < 0.02) return [];
+      let min = Infinity, max = -Infinity;
+      for (let p = low; p <= high; p++) {
+        const v = line.values[p];
+        if (!Number.isFinite(v)) continue;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      return min === Infinity ? [] : [{ line, i, min, max }];
+    });
+    return [0, 1].map(axis => {
+      const group = active.filter(item => (item.line.axis || 0) === axis);
+      if (!group.length) return [0, 1];
+      let min = Math.min(...group.map(item => item.min));
+      let max = Math.max(...group.map(item => item.max));
+      if (options.area && axis === 0) {
+        max = Math.max(0, max);
+        const span = Math.max(1, max - min);
+        return [min - span * 0.12, max + span * 0.04];
+      }
+      if (options.smartPadding) {
+        const span = max - min;
+        const pad = Math.max(span * 0.16, 1.5);
+        return [min - pad, max + pad];
+      }
+      const span = max - min || Math.abs(max) || 1;
+      const pad = span * 0.12;
+      return [min - pad, max + pad];
+    });
+  }
+  function snapScales() {
+    targetScales = computeTargetScales();
+    currScales = targetScales.map(s => [...s]);
+  }
   function changeRange(first, last) {
-    start = low = first;
-    end = high = last;
-    zoomWidth = end - start;
+    start = low = animLow = first;
+    end = high = animHigh = last;
+    zoomWidth = Math.max(1, end - start);
+    activeRangePreset = 'all';
     index = defaultIndex();
-    cursor = null;
+    cursorActive = false;
+    externalIndex = null;
+    brush = null;
+    animAlpha = 0;
     shown = lines.map(line => !line.money || moneyVisible ?
       (moneyVisible ? line.enabled !== false : !line.money) : false);
+    seriesAlpha = shown.map(flag => flag ? 1 : 0);
     legend.replaceChildren(...lines.flatMap((line, i) => {
       if ((line.money && !moneyVisible) || options.area) return [];
       const button = document.createElement('button');
@@ -1035,219 +1457,777 @@ function mountLineChart(host, lines, options) {
       button.onclick = () => {
         shown[i] = !shown[i];
         button.setAttribute('aria-pressed', String(shown[i]));
-        schedule();
+        targetScales = computeTargetScales();
+        if (prefersReducedMotion()) {
+          seriesAlpha[i] = shown[i] ? 1 : 0;
+          currScales = targetScales.map(s => [...s]);
+        }
+        baseDirty = true;
+        kick();
       };
       return [button];
     }));
-    draw();
+    buildRangesBar();
+    snapScales();
+    baseDirty = true;
+    lastReadoutKey = '';
+    readThemeTokens();
+    renderNow();
   }
-  function measureAndDraw() {
+  function applyPreset(preset) {
+    if (start == null) return;
+    const defs = computePresets();
+    const match = defs.find(d => d.id === preset) || defs[defs.length - 1];
+    if (!match) return;
+    low = match.first;
+    high = end;
+    zoomWidth = Math.max(1, high - low);
+    index = defaultIndex();
+    brush = null;
+    if (prefersReducedMotion()) {
+      animLow = low;
+      animHigh = high;
+    }
+    targetScales = computeTargetScales();
+    if (prefersReducedMotion()) currScales = targetScales.map(s => [...s]);
+    baseDirty = true;
+    lastReadoutKey = '';
+    syncRangeUi();
+    kick();
+  }
+  function syncCursor(nextIndex) {
+    externalIndex = nextIndex == null ? null : clamp(nextIndex, low, high);
+    if (externalIndex != null) index = externalIndex;
+    kick();
+  }
+  function measureAndDraw(flush = false) {
     const { clientWidth, clientHeight } = plot;
-    if (!clientWidth || !clientHeight || (clientWidth === width && clientHeight === height)) return;
+    if (!clientWidth || !clientHeight) return;
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (flush) {
+      cursorActive = false;
+      externalIndex = null;
+      animAlpha = 0;
+      animLow = low;
+      animHigh = high;
+      snapScales();
+    }
+    if (clientWidth === width && clientHeight === height && nextDpr === dpr && !flush) return;
     width = clientWidth;
     height = clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    draw();
+    dpr = nextDpr;
+    baseCanvas.width = Math.round(width * dpr);
+    baseCanvas.height = Math.round(height * dpr);
+    overlayCanvas.width = Math.round(width * dpr);
+    overlayCanvas.height = Math.round(height * dpr);
+    baseCtx.setTransform(baseCanvas.width / width, 0, 0, baseCanvas.height / height, 0, 0);
+    ovCtx.setTransform(overlayCanvas.width / width, 0, 0, overlayCanvas.height / height, 0, 0);
+    readThemeTokens();
+    baseDirty = true;
+    syncRangeUi();
+    renderNow();
   }
-  function draw() {
-    if (!width || start == null) return;
-    ctx.clearRect(0, 0, width, height);
-    const mobile = window.innerWidth <= 600;
-    const records = lines.flatMap((line, i) => {
-      if (!shown[i]) return [];
-      let min, max;
-      for (let point = low; point <= high; point++) {
-        const value = line.values[point];
-        if (!Number.isFinite(value)) continue;
-        if (min == null || value < line.values[min]) min = point;
-        if (max == null || value > line.values[max]) max = point;
+  function visibleRecords() {
+    const lo = Math.max(start, Math.floor(animLow));
+    const hi = Math.min(end, Math.ceil(animHigh));
+    return lines.flatMap((line, i) => {
+      const alpha = seriesAlpha[i];
+      if (!shown[i] && alpha < 0.02) return [];
+      let min = null, max = null;
+      for (let p = lo; p <= hi; p++) {
+        const v = line.values[p];
+        if (!Number.isFinite(v)) continue;
+        if (min == null || v < line.values[min]) min = p;
+        if (max == null || v > line.values[max]) max = p;
       }
-      return min == null ? [] : [{ line, min, max, lane: i }];
+      return min == null ? [] : [{ line, i, min, max, alpha }];
     });
-    scales = [0, 1].map(axis => {
-      const ranges = records.filter(({line}) => (line.axis || 0) === axis);
-      const min = ranges.length ? Math.min(...ranges.map(({line, min}) => line.values[min])) : 0;
-      const max = ranges.length ? Math.max(...ranges.map(({line, max}) => line.values[max])) : 1;
-      const padding = options.padding || (max - min || Math.abs(max) || 1) * .08;
-      return [min - padding, max + padding];
-    });
-    ctx.font = '10px system-ui, sans-serif';
+  }
+  function drawBase(records) {
+    const ctx = baseCtx;
+    ctx.clearRect(0, 0, width, height);
+    if (!width || start == null) return;
+    const mobile = window.innerWidth <= 600;
+    const bottom = plotBottom();
+    const pLeft = plotLeft(), pRight = plotRight();
+    const primaryRecords = records.filter(r => r.alpha > 0.02);
+    const activeAxes = new Set(primaryRecords.map(r => r.line.axis || 0));
+    const singleAxis = activeAxes.size === 1 ? [...activeAxes][0] : 0;
+    const [zMin, zMax] = currScales[singleAxis];
+    const hasZero = zMin < 0 && zMax > 0;
+    const zeroY = hasZero ? py(0, singleAxis) : null;
+
+    ctx.font = `10px ${fontSans}`;
     ctx.lineWidth = 1;
-    const bottom = height - 36;
-    if (options.grid) {
-      ctx.strokeStyle = '#eae8e4';
-      ctx.beginPath();
-      for (let i = 0; i <= 4; i++) {
-        const y = Math.round(18 + (bottom - 18) * i / 4) + .5;
-        ctx.moveTo(0, y); ctx.lineTo(width, y);
-        if (!mobile) {
-          for (const axis of [0, 1]) {
-            const record = records.find(({line}) => (line.axis || 0) === axis);
-            if (!record) continue;
-            const [min, max] = scales[axis];
-            ctx.textAlign = axis ? 'right' : 'left';
-            ctx.fillStyle = '#737373';
-            ctx.fillText(Number((max - (max - min) * i / 4).toFixed(1)) + record.line.unit,
-              axis ? width - 4 : 4, y - 3);
-          }
+    // Gridlines (1px solid, quiet)
+    const ticks = options.grid ? 4 : 3;
+    ctx.strokeStyle = gridLineColor;
+    ctx.beginPath();
+    for (let i = 0; i <= ticks; i++) {
+      const y = Math.round(padTop + (bottom - padTop) * i / ticks) + 0.5;
+      if (zeroY != null && Math.abs(y - zeroY) < 18) continue;
+      ctx.moveTo(pLeft, y);
+      ctx.lineTo(pRight, y);
+    }
+    ctx.stroke();
+
+    // Axis ticks on desktop
+    if (!mobile && primaryRecords.length) {
+      for (let i = 0; i <= ticks; i++) {
+        const y = Math.round(padTop + (bottom - padTop) * i / ticks) + 0.5;
+        if (zeroY != null && Math.abs(y - zeroY) < 18) continue;
+        for (const axis of [0, 1]) {
+          const rec = primaryRecords.find(r => (r.line.axis || 0) === axis);
+          if (!rec) continue;
+          const [min, max] = currScales[axis];
+          const v = max - (max - min) * i / ticks;
+          ctx.textAlign = axis ? 'right' : 'left';
+          ctx.fillStyle = inkMetaColor;
+          ctx.fillText((Math.abs(v) < 0.05 ? '0' : v.toFixed(1)) + rec.line.unit, axis ? pRight - 2 : pLeft + 2, y - 4);
         }
       }
-      ctx.stroke();
-    } else if (!mobile && records.length) {
-      ctx.fillStyle = '#737373';
-      ctx.textAlign = 'left';
-      for (let tick = 0; tick <= 4; tick++) {
-        const [min, max] = scales[0];
-        ctx.fillText(Number((max - (max - min) * tick / 4).toFixed(1)) + '%',
-          4, 15 + (bottom - 18) * tick / 4);
-      }
     }
-    ctx.strokeStyle = '#e4e4e4';
-    ctx.beginPath(); ctx.moveTo(0, bottom + .5); ctx.lineTo(width, bottom + .5); ctx.stroke();
-    const count = Math.min(high - low, Math.max(1, Math.floor(width / (mobile ? 85 : 120))));
-    for (let i = 0; i <= count; i++) {
-      const point = low + (count ? Math.round(i / count * (high - low)) : 0);
-      ctx.textAlign = px(point) < 20 ? 'left' : px(point) > width - 20 ? 'right' : 'center';
-      ctx.fillStyle = '#737373';
-      ctx.fillText(dateLabel(data.d[point]), px(point), bottom + 16);
-    }
-    for (const { line, min, max, lane } of records) {
-      const axis = line.axis || 0;
-      let connected = false;
-      ctx.strokeStyle = line.color;
-      ctx.lineWidth = mobile ? 1.3 : 2;
-      ctx.beginPath();
-      for (let point = low; point <= high; point++) {
-        const value = line.values[point];
-        if (!Number.isFinite(value)) { connected = false; continue; }
-        const x = px(point), y = py(value, axis);
-        if (connected) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-        connected = true;
-      }
-      ctx.stroke();
-      if (options.area && connected) {
-        ctx.lineTo(px(high), 18); ctx.lineTo(px(low), 18); ctx.closePath();
-        const gradient = ctx.createLinearGradient(0, 18, 0, bottom);
-        gradient.addColorStop(0, 'rgba(0,0,0,.02)');
-        gradient.addColorStop(1, 'rgba(0,0,0,.32)');
-        ctx.fillStyle = gradient;
-        ctx.fill();
-      }
-      for (const point of min === max ? [max] : [max, min]) {
-        const x = px(point), y = py(line.values[point], axis);
-        ctx.fillStyle = line.color;
-        ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
-        const value = label(line.values[point], line);
-        const offset = (options.grid ? lane * 10 : 0);
-        const textY = clamp(point === max ? y - 6 - offset : y + 13 + offset, 12, bottom + 1);
-        ctx.textAlign = 'left';
-        const textWidth = ctx.measureText(value).width;
-        const textX = clamp(x - textWidth / 2, 2, Math.max(2, width - textWidth - 2));
-        ctx.fillStyle = '#fcfbf8';
-        ctx.fillRect(textX - 1, textY - 9, textWidth + 2, 12);
-        ctx.fillStyle = line.color;
-        ctx.fillText(value, textX, textY);
-      }
-    }
-    if (cursor) {
-      const x = px(index);
+
+    // Zero baseline anchor
+    if (zeroY != null) {
+      const y = Math.round(zeroY) + 0.5;
+      ctx.strokeStyle = gridZeroColor;
       ctx.lineWidth = 1;
-      ctx.strokeStyle = '#9a9a9a';
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.moveTo(x, 18); ctx.lineTo(x, bottom);
-      ctx.moveTo(0, cursor.y); ctx.lineTo(width, cursor.y); ctx.stroke();
-      ctx.setLineDash([]);
-      for (const { line } of records) {
-        const value = line.values[index];
-        if (!Number.isFinite(value)) continue;
-        ctx.fillStyle = line.color;
-        ctx.beginPath(); ctx.arc(x, py(value, line.axis || 0), 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(pLeft, y);
+      ctx.lineTo(pRight, y);
+      ctx.stroke();
+      const rec = primaryRecords.find(r => (r.line.axis || 0) === singleAxis);
+      if (rec && !mobile) {
+        ctx.textAlign = singleAxis ? 'right' : 'left';
+        ctx.fillStyle = ink2Color;
+        ctx.fillText('0' + rec.line.unit, singleAxis ? pRight - 2 : pLeft + 2, y - 4);
       }
     }
-    const readout = [data.d[index], ...records.flatMap(({line}) => {
-      const value = line.values[index];
-      return Number.isFinite(value) ? [line.name + ' ' + label(value, line)] : [];
-    })].join('　');
-    if (reading.textContent !== readout) reading.textContent = readout;
+
+    // Honest truncated-axis note for non-zero-based position chart
+    if (options.smartPadding && primaryRecords.length === 1) {
+      const [sMin, sMax] = currScales[primaryRecords[0].line.axis || 0];
+      if (sMin > 1) {
+        ctx.textAlign = mobile ? 'left' : 'right';
+        ctx.fillStyle = ink3Color;
+        ctx.fillText(`纵轴 ${Math.floor(sMin)}%–${Math.ceil(sMax)}%`, mobile ? pLeft + 2 : pRight - 2, padTop - 7);
+      }
+    }
+
+    // Bottom X hairline
+    ctx.strokeStyle = ruleColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pLeft, Math.round(bottom) + 0.5);
+    ctx.lineTo(pRight, Math.round(bottom) + 0.5);
+    ctx.stroke();
+
+    // X date labels along calendar time
+    const labelCount = Math.min(high - low, Math.max(1, Math.floor(width / (mobile ? 82 : 120))));
+    const ld = dayAt(animLow), rd = dayAt(animHigh);
+    ctx.fillStyle = inkMetaColor;
+    for (let i = 0; i <= labelCount; i++) {
+      const targetDay = ld + (rd - ld) * (i / labelCount);
+      let best = low, bestDist = Infinity;
+      for (let p = low; p <= high; p++) {
+        const d = Math.abs(dayNums[p] - targetDay);
+        if (d < bestDist) { bestDist = d; best = p; }
+      }
+      const x = px(best);
+      ctx.textAlign = x < 24 ? 'left' : x > width - 24 ? 'right' : 'center';
+      ctx.fillText(dateLabel(data.d[best]), x, bottom + 17);
+    }
+
+    // Series area + strokes
+    const singleVisible = primaryRecords.length === 1;
+    const drawLo = Math.max(start, Math.floor(animLow) - 1);
+    const drawHi = Math.min(end, Math.ceil(animHigh) + 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pLeft, padTop - 4, plotWidth(), bottom - padTop + 8);
+    ctx.clip();
+
+    for (const rec of primaryRecords) {
+      const { line, alpha } = rec;
+      const axis = line.axis || 0;
+      const [lr, lg, lb] = hexToRgb(line.color);
+
+      // Single-series fade-fill (sanctioned gentle gradient)
+      if (singleVisible || options.area) {
+        let firstX = null, lastX = null;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        for (let p = drawLo; p <= drawHi; p++) {
+          const v = line.values[p];
+          if (!Number.isFinite(v)) continue;
+          const x = px(p), y = py(v, axis);
+          if (firstX == null) { firstX = x; ctx.moveTo(x, y); }
+          else ctx.lineTo(x, y);
+          lastX = x;
+        }
+        if (firstX != null) {
+          if (options.area) {
+            ctx.lineTo(lastX, padTop);
+            ctx.lineTo(firstX, padTop);
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(0, padTop, 0, bottom);
+            grad.addColorStop(0, `rgba(${lr},${lg},${lb},0.02)`);
+            grad.addColorStop(1, `rgba(${lr},${lg},${lb},0.22)`);
+            ctx.fillStyle = grad;
+          } else {
+            ctx.lineTo(lastX, bottom);
+            ctx.lineTo(firstX, bottom);
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(0, padTop, 0, bottom);
+            grad.addColorStop(0, `rgba(${lr},${lg},${lb},0.13)`);
+            grad.addColorStop(1, `rgba(${lr},${lg},${lb},0.005)`);
+            ctx.fillStyle = grad;
+          }
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Stroke with honest dashed bridges over snapshot gaps > 10 days
+      ctx.save();
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = mobile ? 1.6 : 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      let prevP = null;
+      for (let p = drawLo; p <= drawHi; p++) {
+        const v = line.values[p];
+        if (!Number.isFinite(v)) { prevP = null; continue; }
+        if (prevP != null) {
+          const isGap = dayNums[p] - dayNums[prevP] > 10;
+          ctx.globalAlpha = isGap ? alpha * 0.48 : alpha;
+          ctx.setLineDash(isGap ? [3, 3] : []);
+          ctx.beginPath();
+          ctx.moveTo(px(prevP), py(line.values[prevP], axis));
+          ctx.lineTo(px(p), py(v, axis));
+          ctx.stroke();
+        }
+        prevP = p;
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Min/max annotated points (ink text + colored swatch dot, never dyed text)
+    const placedBoxes = [];
+    for (const rec of primaryRecords) {
+      if (rec.alpha < 0.35) continue;
+      const { line, min, max, alpha } = rec;
+      const axis = line.axis || 0;
+      const pts = min === max ? [{ p: max, isMax: true }] : [{ p: max, isMax: true }, { p: min, isMax: false }];
+      for (const { p, isMax } of pts) {
+        const x = px(p);
+        if (x < pLeft - 2 || x > pRight + 2) continue;
+        const y = py(line.values[p], axis);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        // Dot with paper ring
+        ctx.fillStyle = paperColor;
+        ctx.beginPath(); ctx.arc(x, y, 4.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = line.color;
+        ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fill();
+
+        // Swatch + ink label capsule with simple collision avoidance
+        const text = fmtValue(line.values[p], line);
+        ctx.font = `10px ${fontSans}`;
+        const tw = ctx.measureText(text).width;
+        const boxW = tw + 14;
+        const boxH = 15;
+        const bx = clamp(x - boxW / 2, pLeft + 1, Math.max(pLeft + 1, pRight - boxW - 1));
+        let by = isMax ? y - boxH - 6 : y + 6;
+        by = clamp(by, padTop - 2, bottom - boxH - 2);
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const hit = placedBoxes.some(b => bx < b.x + b.w + 2 && bx + boxW + 2 > b.x && by < b.y + b.h + 1 && by + boxH + 1 > b.y);
+          if (!hit) break;
+          by = clamp(by + (isMax ? -(boxH + 2) : (boxH + 2)), padTop - 2, bottom - boxH - 2);
+        }
+        placedBoxes.push({ x: bx, y: by, w: boxW, h: boxH });
+        ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},0.9)`;
+        roundRect(ctx, bx, by, boxW, boxH, 3);
+        ctx.fill();
+        ctx.fillStyle = line.color;
+        ctx.beginPath(); ctx.arc(bx + 5, by + boxH / 2, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = inkColor;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, bx + 10, by + boxH / 2 + 0.5);
+        ctx.textBaseline = 'alphabetic';
+        ctx.restore();
+      }
+    }
   }
-  function schedule() {
-    if (frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; draw(); });
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
   }
-  function scrub(x, y, buzz = false) {
+  function drawPill(ctx, text, cx, y, bg, fg, align = 'center') {
+    ctx.font = `10px ${fontSans}`;
+    const tw = ctx.measureText(text).width;
+    const pw = tw + 10, ph = 16;
+    const pxLeft = align === 'left' ? cx : align === 'right' ? cx - pw : cx - pw / 2;
+    const bx = clamp(pxLeft, plotLeft(), Math.max(plotLeft(), plotRight() - pw));
+    const by = clamp(y, 1, height - ph - 1);
+    ctx.fillStyle = bg;
+    roundRect(ctx, bx, by, pw, ph, 4);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + 5, by + ph / 2 + 0.5);
+    ctx.textBaseline = 'alphabetic';
+    return { x: bx, w: pw };
+  }
+  function drawOverlay(records) {
+    const ctx = ovCtx;
+    ctx.clearRect(0, 0, width, height);
+    if (!width || start == null) return;
+    const bottom = plotBottom();
+    const pLeft = plotLeft(), pRight = plotRight();
+    const visible = records.filter(r => r.alpha > 0.15);
+    const [ir, ig, ib] = hexToRgb(inkColor);
+
+    // Brush range selection overlay
+    if (brush) {
+      const lo = Math.min(brush.a, brush.b), hi = Math.max(brush.a, brush.b);
+      const x1 = clamp(px(lo), pLeft, pRight);
+      const x2 = clamp(px(hi), pLeft, pRight);
+      // Dim outside
+      ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},0.58)`;
+      if (x1 > pLeft) ctx.fillRect(pLeft, padTop - 2, x1 - pLeft, bottom - padTop + 4);
+      if (x2 < pRight) ctx.fillRect(x2, padTop - 2, pRight - x2, bottom - padTop + 4);
+      // Inner subtle band
+      ctx.fillStyle = `rgba(${ir},${ig},${ib},0.045)`;
+      ctx.fillRect(x1, padTop, Math.max(1, x2 - x1), bottom - padTop);
+      // Edge hairlines
+      ctx.strokeStyle = `rgba(${ir},${ig},${ib},0.35)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x1) + 0.5, padTop); ctx.lineTo(Math.round(x1) + 0.5, bottom);
+      ctx.moveTo(Math.round(x2) + 0.5, padTop); ctx.lineTo(Math.round(x2) + 0.5, bottom);
+      ctx.stroke();
+      // Endpoint dots
+      for (const { line, alpha } of visible) {
+        const axis = line.axis || 0;
+        const [lr, lg, lb] = hexToRgb(line.color);
+        for (const p of [lo, hi]) {
+          const v = line.values[p];
+          if (!Number.isFinite(v)) continue;
+          const dx = px(p), dy = py(v, axis);
+          ctx.fillStyle = `rgba(${lr},${lg},${lb},${0.16 * alpha})`;
+          ctx.beginPath(); ctx.arc(dx, dy, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = paperColor;
+          ctx.beginPath(); ctx.arc(dx, dy, 4.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = line.color;
+          ctx.beginPath(); ctx.arc(dx, dy, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Opaque backdrop over X-axis tick band so brush date pills never collide with underlying ticks
+      ctx.fillStyle = `rgb(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]})`;
+      ctx.fillRect(0, bottom + 1, width, Math.max(0, height - bottom - 1));
+      // Endpoint date pills
+      const b1 = drawPill(ctx, dateLabel(data.d[lo]), x1, bottom + 3, inkColor, paperColor, 'center');
+      if (hi !== lo) {
+        const targetCx = Math.max(x2, b1.x + b1.w + 26);
+        drawPill(ctx, dateLabel(data.d[hi]), targetCx, bottom + 3, inkColor, paperColor, 'center');
+      }
+      return;
+    }
+
+    if (animAlpha < 0.015 || animX == null) return;
+    const cx = clamp(animX, pLeft, pRight);
+    const activeIdx = clamp(index, low, high);
+
+    // Active vs future soft veil
+    ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},${(0.56 * animAlpha).toFixed(3)})`;
+    if (cx < pRight) ctx.fillRect(cx, padTop - 2, pRight - cx, bottom - padTop + 4);
+
+    // Vertical hairline (solid 1px, crisp instrument feel)
+    ctx.strokeStyle = `rgba(${ir},${ig},${ib},${(0.28 * animAlpha).toFixed(3)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(cx) + 0.5, padTop);
+    ctx.lineTo(Math.round(cx) + 0.5, bottom);
+    ctx.stroke();
+
+    // Horizontal snapped crosshair + Y pill (single visible series only)
+    if (visible.length === 1) {
+      const { line } = visible[0];
+      const axis = line.axis || 0;
+      const v = line.values[activeIdx];
+      if (Number.isFinite(v)) {
+        const sy = animY != null ? animY : py(v, axis);
+        ctx.strokeStyle = `rgba(${ir},${ig},${ib},${(0.18 * animAlpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(pLeft, Math.round(sy) + 0.5);
+        ctx.lineTo(pRight, Math.round(sy) + 0.5);
+        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = animAlpha;
+        drawPill(ctx, fmtValue(v, line), axis ? pRight - 2 : pLeft + 2, sy - 8, inkColor, paperColor, axis ? 'right' : 'left');
+        ctx.restore();
+      }
+    }
+
+    // 3-layer magnetic dot per visible series
+    for (const { line, alpha } of visible) {
+      const v = line.values[activeIdx];
+      if (!Number.isFinite(v)) continue;
+      const axis = line.axis || 0;
+      const dy = py(v, axis);
+      const [lr, lg, lb] = hexToRgb(line.color);
+      const scale = 0.85 + 0.15 * animAlpha;
+      ctx.fillStyle = `rgba(${lr},${lg},${lb},${(0.16 * animAlpha * alpha).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(cx, dy, 10.5 * scale, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = paperColor;
+      ctx.globalAlpha = animAlpha * alpha;
+      ctx.beginPath(); ctx.arc(cx, dy, 5.2 * scale, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = line.color;
+      ctx.beginPath(); ctx.arc(cx, dy, 3.3 * scale, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // X-axis date pill with clean opaque backdrop band so it never collides with ticks
+    ctx.save();
+    ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},${Math.min(1, animAlpha * 1.4).toFixed(3)})`;
+    ctx.fillRect(0, bottom + 1, width, Math.max(0, height - bottom - 1));
+    ctx.globalAlpha = animAlpha;
+    drawPill(ctx, dateLabel(data.d[activeIdx]), cx, bottom + 3, inkColor, paperColor, 'center');
+    ctx.restore();
+  }
+  function updateReadout(records) {
+    const visible = records.filter(r => r.alpha > 0.15);
+    const makeEl = (tag, cls, text) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    };
+    if (brush) {
+      const lo = Math.min(brush.a, brush.b), hi = Math.max(brush.a, brush.b);
+      const key = `B:${lo}:${hi}:${brush.pinned}:${visible.map(r => r.i).join(',')}:${moneyVisible}`;
+      if (key === lastReadoutKey) return;
+      lastReadoutKey = key;
+      const nodes = [makeEl('span', 'line-reading-date', `${data.d[lo].slice(5)} → ${data.d[hi].slice(5)}`)];
+      for (const { line } of visible) {
+        const v0 = line.values[lo], v1 = line.values[hi];
+        if (!Number.isFinite(v0) || !Number.isFinite(v1)) continue;
+        const delta = v1 - v0;
+        const item = makeEl('span', 'line-reading-item');
+        const sw = makeEl('i', 'line-reading-swatch');
+        sw.style.background = line.color;
+        item.append(sw, makeEl('span', 'line-reading-name', line.name));
+        item.append(makeEl('span', 'line-reading-delta ' + colorClass(delta), fmtDelta(delta, line.unit)));
+        nodes.push(item);
+      }
+      if (options.ranges && data.o) {
+        let peak = 0, maxDd = 0;
+        for (let p = lo; p <= hi; p++) {
+          const cur = data.o[p] || 0;
+          if (cur > peak) peak = cur;
+          if (peak > 0) maxDd = Math.min(maxDd, (cur - peak) / peak * 100);
+        }
+        const ddItem = makeEl('span', 'line-reading-item');
+        ddItem.append(makeEl('span', 'line-reading-name', '区间回撤'), makeEl('span', 'line-reading-delta down', maxDd.toFixed(2) + '%'));
+        nodes.push(ddItem);
+      }
+      if (brush.pinned) nodes.push(makeEl('span', 'line-reading-badge', '点击清除'));
+      reading.replaceChildren(...nodes);
+      return;
+    }
+
+    const activeIdx = clamp(index, low, high);
+    const key = `P:${activeIdx}:${low}:${visible.map(r => r.i).join(',')}:${moneyVisible}:${cursorActive || externalIndex != null}`;
+    if (key === lastReadoutKey) return;
+    lastReadoutKey = key;
+    const nodes = [makeEl('span', 'line-reading-date', data.d[activeIdx])];
+    for (const { line } of visible) {
+      const v = line.values[activeIdx];
+      if (!Number.isFinite(v)) continue;
+      const item = makeEl('span', 'line-reading-item');
+      const sw = makeEl('i', 'line-reading-swatch');
+      sw.style.background = line.color;
+      item.append(sw, makeEl('span', 'line-reading-name', line.name), makeEl('span', 'line-reading-val', fmtValue(v, line)));
+      if (activeIdx > low && Number.isFinite(line.values[low]) && visible.length <= 2) {
+        const dFromStart = v - line.values[low];
+        if (Math.abs(dFromStart) >= 0.005) {
+          const deltaLabel = options.area ? '' : `Δ${fmtDelta(dFromStart, line.unit)}`;
+          if (deltaLabel) item.append(makeEl('span', 'line-reading-delta ' + colorClass(dFromStart), deltaLabel));
+        }
+      }
+      nodes.push(item);
+    }
+    if (!cursorActive && externalIndex == null && options.ranges && !window.matchMedia?.('(hover: none)').matches) {
+      nodes.push(makeEl('span', 'line-reading-hint', '拖拽对比区间'));
+    }
+    reading.replaceChildren(...nodes);
+  }
+  function renderNow() {
+    if (!width || start == null) return;
+    const records = visibleRecords();
+    if (baseDirty) {
+      drawBase(records);
+      baseDirty = false;
+    }
+    drawOverlay(records);
+    updateReadout(records);
+  }
+  function stepFrame(now) {
+    rafId = 0;
+    const dt = lastFrameTime ? clamp(now - lastFrameTime, 8, 50) : 16.67;
+    lastFrameTime = now;
+    const reduce = prefersReducedMotion();
+    const kWindow = reduce ? 1 : 1 - Math.pow(0.72, dt / 16.67);
+    const kCursor = reduce ? 1 : 1 - Math.pow(0.55, dt / 16.67);
+    const kAlpha = reduce ? 1 : 1 - Math.pow(0.68, dt / 16.67);
+    let moving = false;
+
+    if (Math.abs(low - animLow) > 0.01 || Math.abs(high - animHigh) > 0.01) {
+      animLow += (low - animLow) * kWindow;
+      animHigh += (high - animHigh) * kWindow;
+      baseDirty = true;
+      moving = true;
+    } else if (animLow !== low || animHigh !== high) {
+      animLow = low; animHigh = high; baseDirty = true;
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const target = shown[i] ? 1 : 0;
+      if (Math.abs(target - seriesAlpha[i]) > 0.01) {
+        seriesAlpha[i] += (target - seriesAlpha[i]) * kWindow;
+        baseDirty = true;
+        moving = true;
+      } else if (seriesAlpha[i] !== target) {
+        seriesAlpha[i] = target; baseDirty = true;
+      }
+    }
+
+    for (let axis = 0; axis < 2; axis++) {
+      for (let slot = 0; slot < 2; slot++) {
+        const diff = targetScales[axis][slot] - currScales[axis][slot];
+        const eps = Math.max(1e-4, Math.abs(targetScales[axis][slot]) * 0.0005);
+        if (Math.abs(diff) > eps) {
+          currScales[axis][slot] += diff * kWindow;
+          baseDirty = true;
+          moving = true;
+        } else if (diff !== 0) {
+          currScales[axis][slot] = targetScales[axis][slot];
+          baseDirty = true;
+        }
+      }
+    }
+
+    const wantActive = !brush && (cursorActive || externalIndex != null);
+    const targetAlpha = wantActive ? 1 : 0;
+    if (Math.abs(targetAlpha - animAlpha) > 0.01) {
+      animAlpha += (targetAlpha - animAlpha) * kAlpha;
+      moving = true;
+    } else if (animAlpha !== targetAlpha) {
+      animAlpha = targetAlpha;
+    }
+
+    if (wantActive || animAlpha > 0.01) {
+      const targetX = px(clamp(index, low, high));
+      if (animX == null || reduce || animAlpha < 0.05) {
+        animX = targetX;
+      } else if (Math.abs(targetX - animX) > 0.5) {
+        animX += (targetX - animX) * kCursor;
+        moving = true;
+      } else {
+        animX = targetX;
+      }
+      const vis = lines.flatMap((line, i) => (shown[i] || seriesAlpha[i] > 0.15) ? [line] : []);
+      if (vis.length === 1) {
+        const v = vis[0].values[clamp(index, low, high)];
+        if (Number.isFinite(v)) {
+          const targetY = py(v, vis[0].axis || 0);
+          if (animY == null || reduce || animAlpha < 0.05) animY = targetY;
+          else if (Math.abs(targetY - animY) > 0.5) {
+            animY += (targetY - animY) * kCursor;
+            moving = true;
+          } else animY = targetY;
+        }
+      } else {
+        animY = null;
+      }
+    }
+
+    renderNow();
+    if (moving) rafId = requestAnimationFrame(stepFrame);
+    else lastFrameTime = 0;
+  }
+  function kick() {
+    if (!rafId) rafId = requestAnimationFrame(stepFrame);
+  }
+  function scrub(x, buzz = false) {
     const next = indexAt(x);
     if (buzz && next !== index) navigator.vibrate?.(8);
     index = next;
-    cursor = { y: clamp(y, 18, height - 36) };
-    schedule();
+    cursorActive = true;
+    syncChartCursor(host, next);
+    kick();
   }
   function windowAt(nextLow, span) {
     const last = end - span;
     low = clamp(Math.round(nextLow), start, last);
     high = low + span;
     index = clamp(index, low, high);
-    schedule();
+    activeRangePreset = '';
+    if (prefersReducedMotion()) { animLow = low; animHigh = high; }
+    targetScales = computeTargetScales();
+    if (prefersReducedMotion()) currScales = targetScales.map(s => [...s]);
+    baseDirty = true;
+    syncRangeUi();
+    kick();
   }
   function zoom(span, anchor, fraction) {
-    zoomWidth = clamp(span, Math.min(1, end - start), end - start);
+    zoomWidth = clamp(span, Math.min(2, end - start), end - start);
     const next = Math.round(zoomWidth);
     windowAt(anchor - next * fraction, next);
   }
+
   plot.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
     plot.focus({ preventScroll: true });
-    drag = { x: event.clientX, low };
+    const bounds = plot.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const isZoomed = low > start || high < end;
+    drag = {
+      startX: event.clientX,
+      x,
+      low,
+      mode: (isZoomed && !event.shiftKey) ? 'pan' : 'pending-brush',
+      anchorIndex: indexAt(x),
+      moved: false,
+    };
     plot.setPointerCapture(event.pointerId);
-    scrub(event.offsetX, event.offsetY);
   });
   plot.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse') return;
-    if (drag && high - low < end - start) windowAt(drag.low - (event.clientX - drag.x) / width * step(), high - low);
-    scrub(event.offsetX, event.offsetY);
+    const bounds = plot.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    if (drag) {
+      const dx = event.clientX - drag.startX;
+      if (Math.abs(dx) >= 5) drag.moved = true;
+      if (drag.mode === 'pan' && drag.moved) {
+        const span = high - low;
+        const deltaIdx = -dx / Math.max(1, plotWidth()) * Math.max(1, span);
+        windowAt(drag.low + deltaIdx, span);
+        return;
+      }
+      if (drag.mode === 'pending-brush' && drag.moved) {
+        drag.mode = 'brush';
+        cursorActive = false;
+        syncChartCursor(host, null);
+      }
+      if (drag.mode === 'brush') {
+        brush = { a: drag.anchorIndex, b: indexAt(x), pinned: false };
+        syncRangeUi();
+        kick();
+        return;
+      }
+    }
+    if (!brush?.pinned) scrub(x);
+  });
+  plot.addEventListener('pointerup', event => {
+    if (event.pointerType !== 'mouse' || !drag) return;
+    const prev = drag;
+    drag = null;
+    if (prev.mode === 'brush' && brush) {
+      if (brush.a === brush.b) brush = null;
+      else brush.pinned = true;
+      syncRangeUi();
+      kick();
+      return;
+    }
+    if (!prev.moved) {
+      if (brush) { brush = null; syncRangeUi(); }
+      scrub(prev.x);
+    }
   });
   plot.addEventListener('lostpointercapture', () => { drag = null; });
-  plot.addEventListener('pointerleave', () => { if (!touch) { cursor = null; schedule(); } });
+  plot.addEventListener('pointerleave', () => {
+    if (!touch && !drag) {
+      cursorActive = false;
+      syncChartCursor(host, null);
+      kick();
+    }
+  });
+  plot.addEventListener('dblclick', () => {
+    if (brush || low > start || high < end) {
+      brush = null;
+      syncChartWindow('all', host);
+    }
+  });
   plot.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    if (event.key === 'Escape' && (brush || cursorActive)) {
+      brush = null;
+      cursorActive = false;
+      syncChartCursor(host, null);
+      syncRangeUi();
+      kick();
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey ||
         (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
     event.preventDefault();
-    index = clamp(index + (event.key === 'ArrowLeft' ? -1 : 1), low, high);
-    cursor = { y: height / 2 };
-    schedule();
+    const jump = event.shiftKey ? 5 : 1;
+    index = clamp(index + (event.key === 'ArrowLeft' ? -jump : jump), low, high);
+    cursorActive = true;
+    brush = null;
+    syncChartCursor(host, index);
+    kick();
   });
   plot.addEventListener('wheel', event => {
-    if (!event.ctrlKey || start === end) return;
+    if (!(event.ctrlKey || event.metaKey) || start === end) return;
     event.preventDefault();
-    const fraction = clamp(event.offsetX / width, 0, 1);
-    zoom(zoomWidth * Math.exp(clamp(event.deltaY, -100, 100) * .009), low + step() * fraction, fraction);
+    const bounds = plot.getBoundingClientRect();
+    const fraction = clamp((event.clientX - bounds.left) / Math.max(1, width), 0, 1);
+    zoom(zoomWidth * Math.exp(clamp(event.deltaY, -100, 100) * 0.009), low + (high - low) * fraction, fraction);
   }, { passive: false });
+
   const contact = finger => {
     const bounds = plot.getBoundingClientRect();
     return { x: finger.clientX - bounds.left, y: finger.clientY - bounds.top };
   };
   const pinch = fingers => {
     const a = contact(fingers[0]), b = contact(fingers[1]);
-    return { fraction: clamp((a.x + b.x) / 2 / width, 0, 1), distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    return { fraction: clamp((a.x + b.x) / 2 / Math.max(1, width), 0, 1), distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
   };
   plot.addEventListener('touchstart', event => {
     clearTimeout(timer);
     if (event.touches.length === 2) {
       const gesture = pinch(event.touches);
-      touch = { ...gesture, anchor: low + step() * gesture.fraction, span: step() };
-      cursor = null;
+      touch = { ...gesture, anchor: low + (high - low) * gesture.fraction, span: Math.max(1, high - low) };
+      cursorActive = false;
+      syncChartCursor(host, null);
       return;
     }
     if (event.touches.length !== 1) return;
-    touch = { ...contact(event.touches[0]), low };
+    const pt = contact(event.touches[0]);
+    touch = { ...pt, low };
     timer = setTimeout(() => {
       if (!touch) return;
       touch.mode = 'scrub';
-      scrub(touch.x, touch.y, true);
-    }, 260);
+      brush = null;
+      scrub(touch.x, true);
+    }, 120);
   }, { passive: true });
   plot.addEventListener('touchmove', event => {
     if (!touch) return;
@@ -1260,29 +2240,30 @@ function mountLineChart(host, lines, options) {
     if (event.touches.length !== 1 || touch.distance) return;
     const { x, y } = contact(event.touches[0]);
     const dx = x - touch.x, dy = y - touch.y;
-    if (!touch.mode && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+    if (!touch.mode && Math.max(Math.abs(dx), Math.abs(dy)) >= 6) {
       clearTimeout(timer);
       touch.mode = Math.abs(dx) > Math.abs(dy) ? 'pan' : 'scroll';
     }
     if (touch.mode !== 'pan' && touch.mode !== 'scrub') return;
     if (event.cancelable) event.preventDefault();
-    if (touch.mode === 'pan' && high - low < end - start) windowAt(touch.low - dx * step() / width, high - low);
-    else scrub(x, y, true);
+    if (touch.mode === 'pan' && high - low < end - start) windowAt(touch.low - dx * (high - low) / Math.max(1, width), high - low);
+    else scrub(x, true);
   }, { passive: false });
   function release() {
     clearTimeout(timer);
     touch = null;
-    cursor = null;
-    schedule();
+    cursorActive = false;
+    syncChartCursor(host, null);
+    kick();
   }
   plot.addEventListener('touchend', release);
   plot.addEventListener('touchcancel', release);
-  const resize = new ResizeObserver(measureAndDraw);
+  const resize = new ResizeObserver(() => measureAndDraw());
   resize.observe(plot);
-  return { changeRange, measureAndDraw };
+  return { changeRange, measureAndDraw, syncCursor, applyPreset };
 }
 
-// ai coding: 折线接近视口才启用交互，导出时可同步初始化 2026/12/21: 09:32
+// ai coding: 折线接近视口才启用交互，支持共享光标、快捷时间窗与导出同步 2026/12/23: 16:36
 function registerLine(id, lines, options = {}) {
   const host = document.getElementById(id);
   if (!host) return;
@@ -1292,12 +2273,19 @@ function registerLine(id, lines, options = {}) {
       chart = mountLineChart(host, lines, options);
       if (chart) {
         chart.changeRange(rangeFirst, rangeLast);
+        if (activeRangePreset && activeRangePreset !== 'all') chart.applyPreset(activeRangePreset);
         chart.measureAndDraw();
+        if (syncedHover && syncedHover.sourceHost !== host) chart.syncCursor(syncedHover.index);
       }
     }
     return chart;
   }
-  lineCharts.set(host, { ensure, refresh: () => chart?.changeRange(rangeFirst, rangeLast) });
+  lineCharts.set(host, {
+    ensure,
+    refresh: () => chart?.changeRange(rangeFirst, rangeLast),
+    syncCursor: index => chart?.syncCursor(index),
+    applyPreset: (preset, sourceHost) => { if (chart && (sourceHost || true)) chart.applyPreset(preset); },
+  });
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) { ensure(); observer.disconnect(); }
@@ -1324,7 +2312,7 @@ registerLine('chartMaster', [
   { name: '资产', values: perWan(data.a), unit: '万', color: '#5b5b5b', money: true, enabled: pageConfig.summary_series.asset },
   { name: '收益', values: data.p, unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
   { name: '收益率', values: data.r, unit: '%', color: LOSS, axis: 1, enabled: pageConfig.summary_series.roi }
-], { grid: true });
+], { grid: true, ranges: true, signed: true });
 // @endsection
 // @section drawdown
 const drawdownValues = [];
@@ -1335,7 +2323,7 @@ refreshDrawdowns(rangeFirst, rangeLast);
 registerLine('chartDrawdown', [{ name: '回撤', values: drawdownValues, unit: '%', color: INK }], { area: true });
 // @endsection
 // @section position
-registerLine('chartPosition', [{ name: '仓位', values: data.w, unit: '%', color: INK }], { padding: 10 });
+registerLine('chartPosition', [{ name: '仓位', values: data.w, unit: '%', color: INK }], { smartPadding: true });
 // @endsection
 // @section closed_range
 // ai coding: 日期切换时按区间计算清仓表现并更新原生横条 2026/12/21: 09:32
@@ -1442,6 +2430,7 @@ if (dateStart && dateEnd) {
     for (const [id, html] of Object.entries(history.fragments[last])) {
       document.getElementById(id).innerHTML = html;
     }
+    if (typeof applyTickerLinkage === 'function') applyTickerLinkage();
     // @section stats
     const returns = [];
     for (let i = first + 1; i <= last; i++) {
@@ -1619,7 +2608,39 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     return element;
   };
   const activeMap = () => view === 'day' ? pnlMap : monthMap;
-  function renderDetail() {
+  function triggerEnter(element) {
+    if (!element || prefersReducedMotion()) return;
+    element.classList.remove('is-entering');
+    void element.offsetWidth;
+    element.classList.add('is-entering');
+  }
+  const togglePills = [];
+  calendarSection.querySelectorAll('.cal-toggles').forEach(group => {
+    const pill = document.createElement('i');
+    pill.className = 'cal-toggle-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    group.prepend(pill);
+    group.classList.add('has-pill');
+    togglePills.push([group, pill]);
+  });
+  function syncTogglePills() {
+    togglePills.forEach(([group, pill]) => {
+      const active = group.querySelector('button.active');
+      if (active && typeof positionPill === 'function') positionPill(group, pill, active);
+    });
+  }
+  function animateGrid(direction) {
+    if (!direction || prefersReducedMotion() || !calGrid.animate) return;
+    const offset = direction > 0 ? 18 : -18;
+    calGrid.animate(
+      [
+        { opacity: 0.2, transform: `translateX(${offset}px)` },
+        { opacity: 1, transform: 'translateX(0)' }
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.22,1,0.36,1)' }
+    );
+  }
+  function renderDetail(animate = false) {
     const value = activeMap()[selected];
     calDetail.replaceChildren(make('span', 'cal-detail-date', selected));
     const values = make('span', 'cal-detail-values');
@@ -1627,10 +2648,12 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     values.append(make('span', value ? colorClass(value.amt) : '', amount), make('span', value ? colorClass(value.pct) : '', value ? formatRate(value.pct) : '—'));
     calDetail.append(values);
     calGrid.querySelectorAll('[data-date]').forEach(element => element.setAttribute('aria-pressed', String(!element.disabled && element.dataset.date === selected)));
+    if (animate) triggerEnter(calDetail);
   }
-  function render() {
+  function render(direction = 0) {
     calTitle.textContent = view === 'day' ? `${year}年${month + 1}月` : `${year}年`;
     calGrid.className = 'cal-grid ' + view;
+    calGrid.style.transform = '';
     calGrid.replaceChildren();
     calendarSection.querySelectorAll('.cal-btn').forEach(button => {
       const active = button.dataset.view === view;
@@ -1642,6 +2665,7 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    syncTogglePills();
     const append = (date, label) => {
       const value = activeMap()[date];
       const cell = make('button', 'cal-cell');
@@ -1672,7 +2696,8 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     } else {
       for (let currentMonth = 0; currentMonth < 12; currentMonth++) append(key(year, currentMonth), `${currentMonth + 1}月`);
     }
-    renderDetail();
+    renderDetail(direction !== 0);
+    animateGrid(direction);
   }
   function selectVisibleDate() {
     const prefix = view === 'day' ? key(year, month) : String(year);
@@ -1688,16 +2713,16 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
       if (month < 0) { month = 11; year--; }
       if (month > 11) { month = 0; year++; }
     }
-    selectVisibleDate(); render();
+    selectVisibleDate(); render(delta);
   }
-  // ai coding: 日历单指横滑翻月月视图翻年锁定方向保留纵向滚动并阻止滑动后的误点击 2026/11/06: 19:32
+  // ai coding: 日历单指横滑翻月月视图翻年锁定方向保留纵向滚动并增加跟手阻尼位移 2026/12/23: 16:36
   let calendarSwipe = null;
   let suppressCalendarClickUntil = 0;
   calGrid.addEventListener('touchstart', event => {
     calendarSwipe = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY, dx: 0, direction: null } : null;
   }, { passive: true });
   calGrid.addEventListener('touchmove', event => {
-    if (!calendarSwipe || event.touches.length !== 1) { calendarSwipe = null; return; }
+    if (!calendarSwipe || event.touches.length !== 1) { calendarSwipe = null; calGrid.style.transform = ''; return; }
     const dx = event.touches[0].clientX - calendarSwipe.x;
     const dy = event.touches[0].clientY - calendarSwipe.y;
     if (!calendarSwipe.direction && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
@@ -1706,6 +2731,10 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     calendarSwipe.dx = dx;
     if (calendarSwipe.direction === 'horizontal') {
       suppressCalendarClickUntil = Date.now() + 400;
+      if (!prefersReducedMotion()) {
+        const damped = Math.max(-36, Math.min(36, dx * 0.28));
+        calGrid.style.transform = `translateX(${damped.toFixed(1)}px)`;
+      }
       if (event.cancelable) event.preventDefault();
     }
   }, { passive: false });
@@ -1713,31 +2742,51 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     if (!calendarSwipe) return;
     const swipe = calendarSwipe;
     calendarSwipe = null;
-    if (event.touches.length || swipe.direction !== 'horizontal') return;
+    if (event.touches.length || swipe.direction !== 'horizontal') { calGrid.style.transform = ''; return; }
     const dx = event.changedTouches[0] ? event.changedTouches[0].clientX - swipe.x : swipe.dx;
-    if (Math.abs(dx) >= 48) navigate(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) >= 48) {
+      calGrid.style.transform = '';
+      navigate(dx < 0 ? 1 : -1);
+    } else if (!prefersReducedMotion() && calGrid.animate) {
+      const from = calGrid.style.transform || 'translateX(0)';
+      calGrid.style.transform = '';
+      calGrid.animate([{ transform: from }, { transform: 'translateX(0)' }], { duration: 180, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+    } else {
+      calGrid.style.transform = '';
+    }
   }, { passive: true });
-  calGrid.addEventListener('touchcancel', () => { calendarSwipe = null; }, { passive: true });
+  calGrid.addEventListener('touchcancel', () => { calendarSwipe = null; calGrid.style.transform = ''; }, { passive: true });
   calGrid.addEventListener('click', event => {
     if (Date.now() < suppressCalendarClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
   calendarSection.querySelectorAll('.cal-btn').forEach(button => button.onclick = () => {
-    view = button.dataset.view; selectVisibleDate(); render();
+    if (view === button.dataset.view) return;
+    view = button.dataset.view; selectVisibleDate(); render(view === 'month' ? 1 : -1);
   });
-  calendarSection.querySelectorAll('.cal-metric-btn').forEach(button => button.onclick = () => { metric = button.dataset.metric; render(); });
+  calendarSection.querySelectorAll('.cal-metric-btn').forEach(button => button.onclick = () => {
+    if (metric === button.dataset.metric) return;
+    metric = button.dataset.metric; render(0);
+    if (!prefersReducedMotion() && calGrid.animate) {
+      calGrid.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+    }
+  });
   calGrid.addEventListener('click', event => {
     const cell = event.target.closest('button[data-date]');
-    if (cell && !cell.disabled) { selected = cell.dataset.date; renderDetail(); }
+    if (cell && !cell.disabled) { selected = cell.dataset.date; renderDetail(true); }
   });
   reset();
-  if (moneyVisible || rangeFirst !== rawData.first || rangeLast !== rawData.last) render();
+  if (moneyVisible || rangeFirst !== rawData.first || rangeLast !== rawData.last) render(0);
+  else requestAnimationFrame(syncTogglePills);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(syncTogglePills).observe(calendarSection);
+  }
   updateCalendar = reason => {
     if (reason === 'range') {
       view = 'day';
       reset();
     }
     metric = moneyVisible ? 'amt' : 'pct';
-    render();
+    render(0);
   };
 })();
 """
@@ -1825,7 +2874,7 @@ function waitForExportLayout(){
 // ai coding: 截图前同步准备尚未滚动到的原生图表 2026/12/21: 09:32
 function resizeSectionCharts(section) {
   lineCharts.forEach((chart, host) => {
-    if (section.contains(host)) chart.ensure()?.measureAndDraw();
+    if (section.contains(host)) chart.ensure()?.measureAndDraw(true);
   });
 }
 
@@ -1952,7 +3001,7 @@ def holdings_html(snapshot, holdings):
         display_quantity = f"{quantity:,.3f}".rstrip("0").rstrip(".") if number(quantity) else "—"
         is_note = quantity is None and h.get("current_price_raw") is None
         rows.append(
-            f'<tr><td>{escaped(h.get("market") or "—")}</td><td class="name">{escaped(h["name"])}</td>'
+            f'<tr data-ticker="{escaped(h["name"])}"><td>{escaped(h.get("market") or "—")}</td><td class="name">{escaped(h["name"])}</td>'
             f'<td>{money_text("—" if is_note else h.get("cost_price_raw") or "—")}</td>'
             f'<td>{money_text(h.get("current_price_raw") or "—")}</td>'
             f'<td>{money_text(display_quantity)}</td>'
@@ -2000,7 +3049,11 @@ def allocation_html(holdings, order):
             part = row["current"] / total * 100
             level = min(85, light + order[market].index(row["name"]) * step)
             color = f"hsl({hue} {saturation}% {level}%)"
-            market_bars.append(f'<i class="segment" data-name="{name}" style="flex:{row["current"]};background:{color}"></i>')
+            market_bars.append(
+                f'<i class="segment" role="button" tabindex="0" data-name="{name}" '
+                f'aria-label="{name}，{label}，占总持仓{part:.2f}%" '
+                f'style="flex:{row["current"]};background:{color}"></i>'
+            )
             entries.append(
                 f'<button class="entry" type="button" data-name="{name}" aria-pressed="false" '
                 f'aria-label="{name}，{label}，占总持仓{part:.2f}%"><i class="swatch" style="background:{color}"></i>'
@@ -2032,8 +3085,11 @@ def ranking_html(holdings):
             end = 50 + value / 10000 / limit * 50
             line = (f'<i class="rank-line money-value {tone(h["pnl"])}" '
                     f'style="--left:{min(50, end):.3f}%;--span:{abs(end - 50):.3f}%;--end:{end:.3f}%"></i>')
-        rows.append(f'<div class="rank-row"><span>{escaped(h["name"])}</span><div class="rank-plot">{line}</div>'
-                    f'<span>{money_text(f"{h["pnl"] / 10000:+.2f}万" if h["pnl"] else "0.00万")}</span></div>')
+        rows.append(
+            f'<div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="{escaped(h["name"])}">'
+            f'<span>{escaped(h["name"])}</span><div class="rank-plot">{line}</div>'
+            f'<span>{money_text(f"{h["pnl"] / 10000:+.2f}万" if h["pnl"] else "0.00万")}</span></div>'
+        )
     if ranked:
         rows.append(f'<div class="rank-row money-value rank-axis"><span></span><div><span>{-limit:g}万</span><span>0</span><span>{limit:g}万</span>'
                     '<span>每1%仓位盈亏（万元）</span></div><span></span></div>')
@@ -2101,32 +3157,69 @@ def annual_markup(stats):
     return {"__ANNUAL_HEAD__": header, "__ANNUAL_BODY__": "".join(rows), "__ANNUAL_FOOT__": foot}
 
 
-# ai coding: 预绘默认曲线并在整页正文保留可直接使用的读数和图例 2026/12/21: 09:32
-def line_preview(dates, values, title, label, color, padding=None, grid=False, area=False):
+# ai coding: 预绘默认曲线（真实时间轴 + 0轴基准 + 渐隐填充），与客户端画布无缝衔接 2026/12/23: 16:36
+def line_preview(dates, values, title, label, color, padding=None, grid=False, area=False, smart_padding=False):
     points = [(i, value) for i, value in enumerate(values) if number(value)]
     reading = dates[-1]
     marks = ""
+    extra = ""
+    day_nums = [datetime.fromisoformat(d).toordinal() for d in dates]
+    d0 = day_nums[0] if day_nums else 0
+    d_span = max(1, (day_nums[-1] - d0) if day_nums else 1)
     if points:
         minimum = min(points, key=lambda point: point[1])
         maximum = max(points, key=lambda point: point[1])
         low, high = minimum[1], maximum[1]
-        pad = padding or (high - low or abs(high) or 1) * .08
-        segments, previous = [], -2
+        if area:
+            high = max(0, high)
+            span = max(1, high - low)
+            y_min, y_max = low - span * 0.12, high + span * 0.04
+        elif smart_padding:
+            span = high - low
+            pad = max(span * 0.16, 1.5)
+            y_min, y_max = low - pad, high + pad
+        else:
+            pad = padding or (high - low or abs(high) or 1) * 0.12
+            y_min, y_max = low - pad, high + pad
+        coords, segments, previous = [], [], -2
         for index, value in points:
-            x = index * 400 / (len(values) - 1) if len(values) > 1 else 200
-            y = 6 + (high + pad - value) / (high - low + 2 * pad) * 86
+            x = (day_nums[index] - d0) * 400 / d_span if len(values) > 1 else 200
+            y = 6 + (y_max - value) / max(1e-9, y_max - y_min) * 86
+            coords.append((x, y))
             segments.append(f'{"M" if index != previous + 1 else "L"}{x:.1f},{y:.1f}')
             previous = index
-        marks = f'<path d="{"".join(segments)}" fill="none" stroke="{color}" vector-effect="non-scaling-stroke" stroke-width="1.4"/>'
+        path_d = "".join(segments)
+        grad_id = "grad-" + re.sub(r'[^a-zA-Z0-9]+', '', color) + ("-a" if area else "-l")
+        if area:
+            fill_d = f'{path_d}L{coords[-1][0]:.1f},6L{coords[0][0]:.1f},6Z'
+            grad = (f'<defs><linearGradient id="{grad_id}" x1="0" y1="0" x2="0" y2="1">'
+                    f'<stop offset="0%" stop-color="{color}" stop-opacity="0.02"/>'
+                    f'<stop offset="100%" stop-color="{color}" stop-opacity="0.22"/></linearGradient></defs>')
+        else:
+            fill_d = f'{path_d}L{coords[-1][0]:.1f},92L{coords[0][0]:.1f},92Z'
+            grad = (f'<defs><linearGradient id="{grad_id}" x1="0" y1="0" x2="0" y2="1">'
+                    f'<stop offset="0%" stop-color="{color}" stop-opacity="0.13"/>'
+                    f'<stop offset="100%" stop-color="{color}" stop-opacity="0.005"/></linearGradient></defs>')
+        if y_min < 0 < y_max:
+            zero_y = 6 + (y_max - 0) / max(1e-9, y_max - y_min) * 86
+            extra += f'<line x1="0" y1="{zero_y:.1f}" x2="400" y2="{zero_y:.1f}" stroke="#c9c3b8" vector-effect="non-scaling-stroke"/>'
+        marks = (f'{grad}{extra}<path d="{fill_d}" fill="url(#{grad_id})"/>'
+                 f'<path d="{path_d}" fill="none" stroke="{color}" vector-effect="non-scaling-stroke" '
+                 f'stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>')
         read_index = minimum[0] if area else len(values) - 1
-        reading = dates[read_index]
-        if number(values[read_index]):
-            reading += f"　{label} {values[read_index]:.2f}%"
+        reading_date = dates[read_index]
+        val_txt = f"{values[read_index]:+.2f}%" if (not area and not smart_padding and number(values[read_index]) and values[read_index] > 0) else (f"{values[read_index]:.2f}%" if number(values[read_index]) else "")
+        reading_html = (f'<span class="line-reading-date">{reading_date}</span>'
+                        f'<span class="line-reading-item"><i class="line-reading-swatch" style="background:{color}"></i>'
+                        f'<span class="line-reading-name">{label}</span>'
+                        f'<span class="line-reading-val">{val_txt}</span></span>')
+    else:
+        reading_html = f'<span class="line-reading-date">{reading}</span>'
     if grid:
         marks = '<path d="M0 6H400M0 28H400M0 49H400M0 71H400M0 92H400" stroke="#eae8e4" vector-effect="non-scaling-stroke"/>' + marks
     legend = '' if area else f'<button type="button" aria-pressed="true" style="--line:{color}">{label}</button>'
     return (
-        f'<div class="line-reading">{reading}</div><div class="line-legend">{legend}</div>'
+        f'<div class="line-reading">{reading_html}</div><div class="line-legend">{legend}</div>'
         f'<div class="line-plot" tabindex="0" role="group" aria-label="{title}">'
         f'<svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none">{marks}</svg>'
         f'<span class="line-dates"><span>{dates[0][5:].replace("-", "/")}</span><span>{dates[-1][5:].replace("-", "/")}</span></span>'
@@ -2561,7 +3654,7 @@ def build_report(snapshots, stats, project, public_dir):
                                                           "资产与收益走势", "收益率", "#236449", grid=True)
     if "position" in enabled:
         substitutions["__POSITION_PREVIEW__"] = line_preview(dates, raw_data["columns"]["w"][first:last + 1],
-                                                           "仓位率", "仓位", "#111111", padding=10)
+                                                           "仓位率", "仓位", "#111111", smart_padding=True)
     if "drawdown" in enabled:
         values = [overall_current(snapshot) or 0 for snapshot in visible]
         drawdowns, _ = calculate_drawdown(values)

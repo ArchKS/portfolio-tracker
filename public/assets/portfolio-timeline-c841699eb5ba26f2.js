@@ -27,7 +27,8 @@ observer.disconnect();
 }, { rootMargin: '160px' });
 observer.observe(detail);
 }
-function select(index) {
+let initialized = false;
+function select(index, animate = false) {
 thumbnail = null;
 const row = rows[index];
 root.querySelectorAll('.ht-row').forEach(button => {
@@ -96,13 +97,29 @@ metric.append(label, value);
 metrics.append(metric);
 }
 detail.append(header, metrics);
+if (animate && initialized && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+detail.classList.remove('is-entering');
+void detail.offsetWidth;
+detail.classList.add('is-entering');
+}
 }
 root.addEventListener('click', event => {
 const button = event.target.closest('.ht-row');
-if (button) select(Number(button.dataset.holding));
+if (button) select(Number(button.dataset.holding), true);
 });
-select(0);
+select(0, false);
+initialized = true;
+if (typeof applyTickerLinkage === 'function') applyTickerLinkage();
+const syncAriaLabels = () => {
+const showMoney = document.body.dataset.moneyVisible === 'true';
+root.querySelectorAll('.ht-row').forEach(button => {
+const label = showMoney ? button.dataset.ariaPrivate : button.dataset.ariaPublic;
+if (label) button.setAttribute('aria-label', label);
+});
+};
+syncAriaLabels();
 document.addEventListener('moneyvisibilitychange', () => {
+syncAriaLabels();
 const current = root.querySelector('.ht-row[aria-pressed="true"]');
 select(current ? Number(current.dataset.holding) : 0);
 });

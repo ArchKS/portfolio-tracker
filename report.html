@@ -2,11 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="个人投资组合每日快照与收益追踪报告">
 <title>PORTFOLIO</title>
 <link rel="icon" href="data:,">
 
-<style>:root{--paper:#fcfbf8;--ink:#111111;--ink-2:#5b5b5b;--ink-3:#9a9a9a;--rule:#e4e4e4;--rule-strong:#111111;--accent:#e4002b;--profit:#9f2d36;--loss:#236449;--pad:28px;}*{margin:0;padding:0;box-sizing:border-box;}html,body{background:var(--paper);}html,body{width:100%;overflow-x:hidden;overscroll-behavior-x:none;}@supports(overflow:clip){html,body{overflow-x:clip;}}.table-scroll,.timeline-card{overscroll-behavior-x:contain;max-width:100%;}.chart-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;color:var(--ink);line-height:1.5;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;padding:var(--pad);max-width:1280px;margin:0 auto;touch-action:manipulation;}.up{color:var(--profit);}.down{color:var(--loss);}.masthead{margin-bottom:28px;}.save-btn{border:0;background:transparent;color:var(--ink-2);padding:8px 0;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;}.section{margin-bottom:44px;}.section-head{display:flex;align-items:baseline;gap:14px;padding-bottom:10px;margin-bottom:20px;}.section-head .idx{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.04em;}.section-head h2{font-size:21px;font-weight:700;letter-spacing:-.01em;}.page-toc{position:relative;margin-left:auto;align-self:center;display:flex;align-items:center;gap:2px;}body:not([data-money-visible="true"]) .money-value{display:none!important;}.money-dialog{margin:auto;padding:20px;border:1px solid var(--rule);border-radius:12px;background:var(--paper);color:var(--ink);width:min(320px,calc(100% - 32px));}.money-dialog::backdrop{background:rgba(0,0,0,.2);}.money-dialog form{display:grid;gap:12px;}.money-dialog label{font-size:14px;}.money-dialog input{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--rule);border-radius:6px;}.money-dialog button{font:inherit;padding:10px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);}.money-dialog-actions{display:flex;justify-content:flex-end;gap:8px;}.money-dialog-actions button{padding:9px 18px;min-height:44px;}.money-dialog-actions button[type="button"]{background:transparent;color:var(--ink-2);}.page-toc-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:transparent;border:0;color:var(--ink-2);cursor:pointer;border-radius:6px;}.page-toc-toggle svg{width:20px;height:20px;}.page-toc-toggle:hover{background:#f5f5f3;}.page-toc-list{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:220px;max-width:calc(100vw - 64px);padding:6px;background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.08);}.page-toc-list a{display:block;padding:9px 12px;color:var(--ink);font-size:13px;text-decoration:none;border-radius:5px;}.page-toc-list a:hover,.page-toc-list a:focus-visible{background:#f5f5f3;}.section-export-mode .page-toc{display:none;}.section-download-btn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;align-self:center;padding:0;border:0;border-radius:4px;background:transparent;color:var(--ink-3);cursor:pointer;}.section-download-btn:hover{background:#f1f1f1;color:var(--ink);}.section-download-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}.section-download-btn:disabled{cursor:wait;}.section-download-btn svg{width:16px;height:16px;display:block;}.section.section-export-mode{max-width:none!important;background:#fff;}.section.section-export-mode .section-head{flex-wrap:nowrap;gap:14px;}.section.section-export-mode .section-head h2{font-size:21px;}.section.section-export-mode .table-scroll{overflow:visible!important;}.section.section-export-mode .ht-scroll{overflow:visible!important;}.section.section-export-mode .ht-name{position:static;}.section:is([data-section="holdings"],[data-section="timeline"]) .section-head h2{touch-action:manipulation;user-select:none;-webkit-user-select:none;}.section.section-export-mode table{width:100%;font-size:13px;}.section.section-export-mode thead th{padding:12px 16px;font-size:11px;}.section.section-export-mode tbody td{padding:11px 16px;}.section.section-export-mode .chart-card{padding:24px;}.report-timestamp{font-size:11px;color:#737373;white-space:nowrap;}.date-filter{display:grid;grid-template-columns:max-content max-content auto;align-items:center;gap:12px;margin-top:20px;}.date-filter label{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;color:var(--ink-3);white-space:nowrap;}.date-filter input{font:inherit;border:0;color:var(--ink);min-width:0;}.date-filter-status{grid-column:1/-1;grid-row:2;width:100%;color:var(--loss);}.date-filter-status:empty{display:none;}.date-filter .save-btn{grid-column:3;grid-row:1;justify-self:start;white-space:nowrap;}.strip,.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 20px;}.cell,.stat{min-width:0;}.cell .num,.stat .l{font-size:11px;color:var(--ink-3);}.cell .val{font-size:28px;font-weight:650;letter-spacing:-.02em;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1.2;}.stat .v{font-size:21px;line-height:1.3;margin-top:8px;font-weight:600;overflow-wrap:anywhere;}.stat .n{font-size:12px;color:var(--ink-2);line-height:1.5;margin-top:5px;overflow-wrap:anywhere;}.chart-card{padding:24px;}.section[data-section="summary"] > .chart-card,.section[data-section="drawdown"] > .chart-card,.section[data-section="position"] > .chart-card,.section[data-section="ranking"] > .chart-card,.section[data-section="closed"] > .chart-card{width:100%;padding-left:0;padding-right:0;}.chart-canvas-wrap{position:relative;height:440px;}.section[data-section="summary"] .chart-canvas-wrap{height:660px;}.timeline-card{background:var(--paper);overflow:visible;}.holding-timeline{--ht-profit:var(--profit);--ht-loss:var(--loss);--ht-neutral:#656565;}.holding-timeline{--ht-axis-inset:126px;--ht-years-per-view:var(--ht-desktop-years);--ht-time-width:calc(max(0px, 100% - var(--ht-axis-inset)) * var(--ht-year-count) / var(--ht-years-per-view));}.ht-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;}.ht-scroll::-webkit-scrollbar{display:none;}.ht-canvas{width:calc(var(--ht-export-time-width, var(--ht-time-width)) + var(--ht-axis-inset));}.ht-scroll .ht-name{position:sticky;left:0;margin-bottom: 5px;z-index:2;background:var(--paper);}.ht-scroll .ht-row[aria-pressed="true"] .ht-name{background:#f5f5f3 !important;}@media(max-width:480px){.holding-timeline{--ht-axis-inset:110px;--ht-years-per-view:var(--ht-mobile-years);}}.ht-scrollbar{display:block;width:100%;height:20px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;}.ht-scrollbar[hidden],.section-export-mode .ht-scrollbar{display:none;}.ht-scrollbar::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--rule);}.ht-scrollbar::-moz-range-track{height:4px;border-radius:999px;background:var(--rule);}.ht-scrollbar::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--ht-scroll-thumb);height:4px;border:0;border-radius:999px;background:var(--ink-3);}.ht-scrollbar::-moz-range-thumb{width:var(--ht-scroll-thumb);height:4px;border:0;border-radius:999px;background:var(--ink-3);}.ht-profit{--ht-tone:var(--ht-profit);}.ht-loss{--ht-tone:var(--ht-loss);}.ht-neutral{--ht-tone:var(--ht-neutral);}.ht-axis{position:relative;height:28px;margin-left:106px;margin-right:20px;color:var(--ink-2);font-size:12px;}.ht-axis span{position:absolute;transform:translateX(-50%);}.ht-axis span:first-child{transform:none;}.ht-axis span:last-child{transform:translateX(-100%);}.ht-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center;width:100%;height:60px;border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer;}.ht-row[aria-pressed="true"]{background:#f5f5f3;}.ht-name{font-size:13px;font-weight:500;color:var(--ink);white-space:nowrap;}.ht-track{position:relative;height:56px;margin:0 20px;}.ht-line{position:absolute;left:var(--ht-start);width:var(--ht-span);height:2px;top:37px;background:var(--ht-tone);}.ht-line::before,.ht-line::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--ht-tone);}.ht-line::before{left:0;}.ht-line::after{right:0;}.ht-line.ht-open::after{background:var(--paper);outline:1px solid var(--ht-tone);}.ht-annual{position:absolute;left:calc(var(--ht-start) + var(--ht-span));top:14px;transform:translateX(-50%);color:var(--ht-tone);font-size:13px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}.ht-detail{margin-top:18px;padding-top:18px;border-top:1px solid var(--rule);min-height:120px;}.ht-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;}.ht-detail-head b{font-weight:500;font-size:18px;color:var(--ink);}.ht-picture-preview{display:grid;place-items:center;width:clamp(56px,20vw,104px);height:36px;padding:0;border:none;background:var(--paper);overflow:hidden;cursor:zoom-in;}.ht-picture-preview img{display:block;width:100%;height:34px;border-radius:8px;}.ht-picture-dialog{margin:auto;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:6px;background:var(--paper);color:var(--ink);}.ht-picture-dialog::backdrop{background:rgba(0,0,0,.72);}.ht-picture-dialog form{display:flex;justify-content:flex-end;}.ht-picture-dialog button{width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit;font-size:26px;cursor:pointer;}.ht-picture-dialog img{display:block;max-width:100%;max-height:calc(100dvh - 68px);object-fit:contain;margin-inline:auto;}.ht-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;}.ht-metric span{display:block;font-size:12px;color:var(--ink-2);}.ht-metric strong{display:block;font-weight:500;font-size:20px;margin-top:5px;color:var(--ink);font-variant-numeric:tabular-nums;}.ht-metric strong.ht-profit,.ht-metric strong.ht-loss{color:var(--ht-tone);}@media(max-width:480px){.ht-row{grid-template-columns:62px minmax(0,1fr);gap:8px;padding: 0 10px;}.ht-axis{margin-left:90px;}.ht-track{margin-inline:10px;}.ht-name,.ht-annual{font-size:12px;}.ht-metrics{column-gap:8px;}.ht-metric strong{font-size:clamp(12px,3.8vw,18px);}.ht-detail-head{font-size:11px;}}.timeline-empty{padding:32px;color:var(--ink-3);font-size:13px;}.table-box{border:1px solid var(--rule);padding:0;}.table-scroll{overflow-x:auto;}table{width:100%;border-collapse:collapse;font-size:13px;}thead th{text-align:center;padding:12px 20px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);border-bottom:2px solid var(--rule-strong);font-weight:600;white-space:nowrap;}thead th:first-child,tbody td:first-child{text-align:left;}thead th:nth-child(2),tbody td.name{text-align:left;}tbody td{padding:11px 16px;border-bottom:1px solid var(--rule);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;}tbody tr:hover{background:#fafafa;}td.name{font-weight:500;text-align:left;}tbody tr.summary-row{font-weight:600;background:#fafafa;}tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}.section[data-section="holdings"] .table-box{border:0;width:100%;padding:0;}.section[data-section="holdings"] .table-scroll{width:100%;}#holdingsTable{width:100%;}#holdingsTable thead th{border-bottom:1px solid var(--rule);}#holdingsTable tbody td{border:0;}#holdingsTable tbody tr.summary-row td{border-top:1px solid var(--rule);}#annualReturnsTable thead th{border-bottom:1px solid var(--rule);font-size:12px;}#annualReturnsTable tbody td{border:0;}#annualReturnsTable tfoot td{border-top:1px solid var(--rule);}.section[data-section="annual_returns"] > .chart-card{width:100%;padding-left:0;padding-right:0;}#annualReturnsTable{width:100%;}#annualReturnsTable th,#annualReturnsTable td{white-space:nowrap!important;overflow-wrap:normal;word-break:normal;}@media(max-width:480px){#annualReturnsTable{table-layout:auto;font-size:12px;}#annualReturnsTable th,#annualReturnsTable td{padding-left:4px;padding-right:4px;}#annualReturnsTable tfoot td{padding-left:4px!important;padding-right:4px!important;}}.cal-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;}.cal-toggles{display:flex;gap:4px;}.cal-btn,.cal-metric-btn{border:0;border-radius:4px;background:transparent;padding:8px 12px;font-size:12px;font-family:inherit;color:var(--ink-3);cursor:pointer;}.cal-btn.active,.cal-metric-btn.active{background:#f0f3f1;color:var(--ink);}.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}.cal-nav-btn{background:transparent;border:0;width:40px;height:40px;padding:0;font-size:20px;color:var(--ink-3);cursor:pointer;}.cal-title{font-size:18px;font-weight:500;}.cal-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;}.cal-grid.month{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}.cal-cell{height:62px;min-width:0;padding:9px 2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:transparent;border:0;border-top:1px solid #edf0ee;color:var(--ink);font-family:inherit;box-sizing:border-box;}.cal-cell[data-date]{cursor:pointer;}.cal-cell:disabled{color:#9aa3a5;cursor:default;}.cal-cell .day-num{font-size:12px;font-weight:400;}.cal-cell .day-value{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;}.cal-cell[aria-pressed="true"]{outline:1px solid var(--ink);outline-offset:-1px;border-radius:3px;}.cal-cell.weekday{border:0;height:auto;padding:0 0 12px;font-size:11px;color:var(--ink-3);display:block;text-align:center;}.cal-grid.month .cal-cell{height:88px;padding:16px 8px;}.cal-grid.month .day-num,.cal-grid.month .day-value{font-size:14px;}.cal-detail{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid #edf0ee;font-size:12px;}.cal-detail-date{color:var(--ink-3);}.cal-detail-values{display:flex;gap:18px;font-variant-numeric:tabular-nums;white-space:nowrap;}@media(max-width:600px){.cal-controls{gap:8px;}.cal-btn,.cal-metric-btn{padding:10px 9px;min-height:44px;}.cal-nav-btn{width:44px;height:44px;}.cal-cell{height:60px;}.cal-cell .day-value{font-size:11px;}.cal-grid.month .cal-cell{height:84px;}.cal-grid.month .day-value{font-size:13px;}.cal-detail-values{gap:12px;}}@media (max-width:880px){.chart-canvas-wrap{height:360px;}.section[data-section="summary"] .chart-canvas-wrap{height:540px;}}@media (max-width:600px){:root{--pad:10px;}body{padding:3px;max-width:780px;}.masthead{padding-bottom:12px;margin-bottom:24px;}.section{margin-bottom:24px;}.section-head{gap:8px;padding-bottom:8px;margin-bottom:4px;flex-wrap:wrap;}.section-head h2{font-size:16px;}.cell{padding:9px 4px;}.cell .val{font-size:26px;margin-top:6px;white-space:nowrap;}.chart-card{padding:14px;}.chart-canvas-wrap{height:270px;}.section[data-section="summary"] .chart-canvas-wrap{height:405px;}table{font-size:11px;}thead th{padding:8px;font-size:9px;text-align:center;}tbody td{padding:8px;text-align:center;}.section[data-section="summary"] .chart-card,.section[data-section="drawdown"] .chart-card,.section[data-section="position"] .chart-card{margin-left:0;margin-right:0;width:100%;padding:8px 0 0;}.table-scroll thead th:nth-child(2){position:sticky;left:0;z-index:2;background:var(--paper);}.table-scroll tbody td.name{position:sticky;left:0;z-index:1;background:#fcfbf8}.table-scroll tbody tr:hover td.name,.table-scroll tbody tr.summary-row td.name{background:var(--paper);}}.section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) .section-head{padding-bottom:0;margin-bottom:0;}.section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) > .chart-card{padding-top:12px;}@media(max-width:600px){.date-filter{gap:6px;margin-top:16px;}.date-filter label{gap:3px;font-size:10px;}.save-btn{font-size:10px;}.stat .v{font-size:20px;}.strip,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 24px;}.section[data-section="overview"],.section[data-section="stats"]{margin-bottom:32px;}.section[data-section="overview"] .section-head,.section[data-section="stats"] .section-head{margin-bottom:18px;}}.date-input-shell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:108px;height:36px;background:#f6f6f6;border-radius:6px;flex:none;font-size:12px;font-variant-numeric:tabular-nums;}.date-filter .date-input-shell input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;cursor:pointer;}.date-input-shell:focus-within{outline:2px solid var(--accent);outline-offset:2px;}@media(max-width:600px){.date-input-shell{width:86px;font-size:10px;}}#portfolioAllocation{--ink:light-dark(#202a2d,#e8eff1);--muted:light-dark(#7e898d,#a1afb6);background:var(--paper);color:var(--ink);padding:12px 0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;box-sizing:border-box;}#portfolioAllocation .market-labels,#portfolioAllocation .bar{display:flex;gap:5px;}#portfolioAllocation .market-label{min-width:0;font-size:12px;line-height:1.5;margin-bottom:10px;}#portfolioAllocation .market-label span{display:block;color:var(--muted);font-variant-numeric:tabular-nums;}#portfolioAllocation .bar{height:32px;margin-bottom:28px;}#portfolioAllocation .market-segments{display:flex;min-width:0;}#portfolioAllocation .segment{min-width:0;box-sizing:border-box;border-right:1px solid var(--paper);transition:opacity .18s;}#portfolioAllocation .segment:last-child{border-right:0;}#portfolioAllocation .segment.active{box-shadow:inset 0 0 0 2px var(--ink);}#portfolioAllocation .segment.dim{opacity:.4;}#portfolioAllocation .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;}#portfolioAllocation .market-list{display:grid;align-content:start;gap:2px;}#portfolioAllocation .entry{width:100%;display:grid;grid-template-columns:8px minmax(0,1fr) 54px;align-items:center;gap:10px;min-height:44px;padding:4px 0;background:transparent;border:0;text-align:left;font:12px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);box-sizing:border-box;}#portfolioAllocation .swatch{width:8px;height:8px;border-radius:1px;}#portfolioAllocation .name{line-height:1.5;overflow-wrap:anywhere;}#portfolioAllocation .pct{text-align:right;font-variant-numeric:tabular-nums;}#portfolioAllocation .entry[aria-pressed=true] .name{text-decoration:underline;text-underline-offset:5px;}#portfolioAllocation .market-list-head{font-size:11px;color:var(--muted);margin-bottom:6px;}@media(max-width:460px){#portfolioAllocation{padding:8px 0;}#portfolioAllocation .bar{height:28px;}#portfolioAllocation .legend{grid-template-columns:minmax(0,1fr);gap:20px;}}@media(prefers-reduced-motion:reduce){#portfolioAllocation .segment{transition:none;}}#page[data-theme="soft_shadow"],#page[data-theme="warm_gray"]{--module-fill:#fff;--module-border:#eeeeec;--module-shadow:0 3px 14px rgba(30,35,30,.055);}#page[data-theme="warm_gray"]{--module-fill:#fcfbf8;--module-border:#e6e1d8;--module-shadow:none;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section{background:var(--module-fill);border:1px solid var(--module-border);border-radius:12px;box-shadow:var(--module-shadow);padding:20px 0;margin-bottom:20px;min-width:0;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section > .section-head{margin-left:18px;margin-right:18px;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) .chart-card{background:transparent;}@media(max-width:480px){#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section{padding-top:18px;padding-bottom:18px;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section > .section-head{margin-left:12px;margin-right:12px;}}#page>.section{margin-inline:var(--section-out,0px);width:calc(100% - 2 * var(--section-out,0px))}#page>.section>:not(.section-head){margin-inline:var(--section-in,0px);width:calc(100% - 2 * var(--section-in,0px))}body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}.line-host{height:100%;display:grid;grid-template:"reading legend" minmax(24px,auto) "plot plot" 1fr / 1fr auto;}.line-reading{grid-area:reading;align-self:center;font-size:11px;font-variant-numeric:tabular-nums;}.line-legend{grid-area:legend;display:flex;align-items:center;justify-content:flex-end;gap:4px;}.line-legend button{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:4px 6px;cursor:pointer;}.line-legend button::before{content:"";width:14px;height:2px;background:var(--line);}.line-legend button[aria-pressed="false"]{opacity:.48;}.line-plot{grid-area:plot;position:relative;min-width:0;min-height:0;touch-action:pan-y;cursor:crosshair;}.line-plot canvas,.line-plot svg{display:block;width:100%;height:100%;}.line-plot svg{height:calc(100% - 24px);}.line-dates{position:absolute;bottom:15px;inset-inline:0;display:flex;justify-content:space-between;font-size:10px;color:var(--ink-2);}.rank-row,.closed-row{display:grid;align-items:center;grid-template-columns:minmax(96px,172px) minmax(0,1fr) minmax(62px,96px);min-height:44px;font-size:12px;gap:8px;}.rank-row>span:last-child,.closed-row>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;}.rank-row>span:first-child,.closed-row>span:first-child{color:var(--ink-2);overflow-wrap:anywhere;}.rank-plot{height:100%;position:relative;background:linear-gradient(var(--rule),var(--rule)) center/1px 100% no-repeat;}.rank-line,.closed-bar{position:absolute;inset:50% auto auto 0;color:var(--ink-3);}.rank-line::before,.rank-line::after,.closed-bar::before{position:absolute;content:"";background:currentColor;transform:translateY(-50%);}.rank-line,.closed-bar{right:0;}.rank-line.up,.closed-row.up .closed-bar{color:var(--profit);}.rank-line.down,.closed-row.down .closed-bar{color:var(--loss);}.rank-line::before,.closed-bar::before{left:var(--left);width:var(--span);height:1.5px;}.rank-line::after{left:var(--end);width:7px;height:7px;border-radius:50%;transform:translate(-50%,-50%);}.closed-bar::before{height:12px;}.rank-axis{color:var(--ink-2);font-size:10px;padding-top:8px;}.rank-axis>div{display:grid;grid-template-columns:1fr auto 1fr;}.rank-axis>div span:nth-child(3){text-align:right;}.rank-axis>div span:last-child{grid-column:1/-1;text-align:center;margin-top:5px;}#annualReturnsTable tfoot td{padding:8px;text-align:center;font-weight:700;}#annualReturnsTable tfoot td:first-child{padding:11px 16px;text-align:left;}#annualReturnsTable :is(tbody,tfoot) td:last-child,#annualReturnsTable tbody .up,#annualReturnsTable tbody .down{font-weight:600;}#annualReturnsTable th:first-child,#annualReturnsTable tbody td:first-child{text-align:left;}@media(max-width:600px){.line-host{grid-template:"reading" 24px "plot" 1fr "legend" auto / 1fr;}.line-reading{font-size:clamp(8px,2.5vw,11px);}.line-legend{justify-content:center;}.line-legend button{padding-block:6px;}.rank-row,.closed-row{grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(52px,20%);}}#section-overview,#section-summary,#section-position,#section-allocation,#section-ranking,#section-calendar,#section-holdings,#section-timeline,#section-annual_returns{--section-in:14px;--section-out:6px;}</style>
+<style>:root{--paper:#fcfbf8;--paper-hover:#f5f4f0;--paper-row-hover:#f8f7f3;--paper-active:#efede7;--surface-elevated:#fffefb;--surface-control:#f4f3ef;--ink:#111111;--ink-2:#5b5b5b;--ink-3:#9a9a9a;--ink-meta:#737373;--ink-disabled:#9aa3a5;--rule:#e4e4e4;--rule-strong:#111111;--grid-line:#eae8e4;--grid-zero:#c9c3b8;--cal-rule:#edf0ee;--cal-pill:#eef1ef;--accent:#e4002b;--focus-ring:#e4002b;--profit:#9f2d36;--loss:#236449;--ht-neutral-color:#656565;--shadow-popover:0 6px 24px rgba(17,17,17,.08);--shadow-pill:0 1px 2px rgba(17,17,17,.08);--backdrop-dim:rgba(17,17,17,.22);--backdrop-dark:rgba(17,17,17,.74);--font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;--dur-micro:120ms;--dur-short:220ms;--dur-long:360ms;--ease-out:cubic-bezier(0.22,1,0.36,1);--ease-in:cubic-bezier(0.4,0,1,1);--ease-in-out:cubic-bezier(0.65,0,0.35,1);--pad:28px;}*{margin:0;padding:0;box-sizing:border-box;}html,body{background:var(--paper);}html,body{width:100%;overflow-x:hidden;overscroll-behavior-x:none;}@supports(overflow:clip){html,body{overflow-x:clip;}}:where(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;}.table-scroll,.timeline-card{overscroll-behavior-x:contain;max-width:100%;}.chart-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}body{font-family:var(--font-sans);color:var(--ink);line-height:1.5;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;padding:var(--pad);max-width:1280px;margin:0 auto;touch-action:manipulation;}.up{color:var(--profit);}.down{color:var(--loss);}.masthead{margin-bottom:28px;}.save-btn{border:0;background:transparent;color:var(--ink-2);padding:8px 6px;border-radius:6px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.save-btn:hover{background:var(--paper-hover);color:var(--ink);}.save-btn:active{transform:translateY(1px);}.section{margin-bottom:44px;min-width:0;max-width:100%;}#page{width:100%;max-width:100%;min-width:0;overflow-x:clip;}#page>.section:not(.section-export-mode){overflow-x:clip;}.section-head{display:flex;align-items:baseline;gap:14px;padding-bottom:10px;margin-bottom:20px;}.section-head .idx{font-size:13px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;}.section-head h2{font-size:21px;font-weight:700;letter-spacing:-.01em;text-wrap:balance;}.page-toc{position:relative;margin-left:auto;align-self:center;display:flex;align-items:center;gap:2px;}body:not([data-money-visible="true"]) .money-value{display:none!important;}.money-dialog{margin:auto;padding:20px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);width:min(320px,calc(100% - 32px));box-shadow:var(--shadow-popover);}.money-dialog::backdrop{background:var(--backdrop-dim);}.money-dialog form{display:grid;gap:12px;}.money-dialog label{font-size:14px;}.money-dialog input{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface-elevated);color:var(--ink);}.money-dialog button{font:inherit;padding:10px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);cursor:pointer;transition:opacity var(--dur-micro) var(--ease-out),background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.money-dialog button:hover{opacity:.88;}.money-dialog button:active{transform:translateY(1px);}.money-dialog-actions{display:flex;justify-content:flex-end;gap:8px;}.money-dialog-actions button{padding:9px 18px;min-height:44px;}.money-dialog-actions button[type="button"]{background:transparent;color:var(--ink-2);}.money-dialog-actions button[type="button"]:hover{background:var(--paper-hover);opacity:1;color:var(--ink);}.page-toc-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:transparent;border:0;color:var(--ink-2);cursor:pointer;border-radius:6px;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.page-toc-toggle svg{width:20px;height:20px;}.page-toc-toggle:hover{background:var(--paper-hover);color:var(--ink);}.page-toc-toggle:active{transform:translateY(1px);}.page-toc-list{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:220px;max-width:calc(100vw - 64px);padding:6px;background:var(--surface-elevated);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--shadow-popover);transform-origin:top right;animation:panel-enter var(--dur-short) var(--ease-out);}.page-toc-list[hidden]{display:none!important;}.page-toc-list a{display:block;padding:9px 12px;color:var(--ink);font-size:13px;text-decoration:none;border-radius:5px;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out);}.page-toc-list a:hover,.page-toc-list a:focus-visible{background:var(--paper-hover);}@keyframes panel-enter{from{opacity:0;transform:translateY(-4px) scale(.98);}to{opacity:1;transform:translateY(0) scale(1);}}@keyframes fade-rise{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}.section-export-mode .page-toc{display:none;}.section-download-btn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;align-self:center;padding:0;border:0;border-radius:4px;background:transparent;color:var(--ink-3);cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.section-download-btn:hover{background:var(--paper-hover);color:var(--ink);}.section-download-btn:active{transform:translateY(1px);}.section-download-btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;}.section-download-btn:disabled{cursor:wait;}.section-download-btn svg{width:16px;height:16px;display:block;}.section.section-export-mode{max-width:none!important;background:var(--surface-elevated);}.section.section-export-mode .section-head{flex-wrap:nowrap;gap:14px;}.section.section-export-mode .section-head h2{font-size:21px;}.section.section-export-mode .table-scroll{overflow:visible!important;}.section.section-export-mode .ht-scroll{overflow:visible!important;}.section.section-export-mode .ht-name{position:static;}.section.section-export-mode .line-ranges{display:none!important;}.section:is([data-section="holdings"],[data-section="timeline"]) .section-head h2{touch-action:manipulation;user-select:none;-webkit-user-select:none;}.section.section-export-mode table{width:100%;font-size:13px;}.section.section-export-mode thead th{padding:12px 16px;font-size:11px;}.section.section-export-mode tbody td{padding:11px 16px;}.section.section-export-mode .chart-card{padding:24px;min-width:0;max-width:100%;}.report-timestamp{font-size:11px;color:var(--ink-meta);white-space:nowrap;}.date-filter{display:grid;grid-template-columns:max-content max-content auto;align-items:center;gap:12px;margin-top:20px;}.date-filter label{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;color:var(--ink-3);white-space:nowrap;}.date-filter input{font:inherit;border:0;color:var(--ink);min-width:0;}.date-filter-status{grid-column:1/-1;grid-row:2;width:100%;color:var(--loss);}.date-filter-status:empty{display:none;}.date-filter .save-btn{grid-column:3;grid-row:1;justify-self:start;white-space:nowrap;}.strip,.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 20px;}.cell,.stat{min-width:0;}.cell .num,.stat .l{font-size:11px;color:var(--ink-3);}.cell .val{font-size:28px;font-weight:650;letter-spacing:-.02em;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1.2;}.stat .v{font-size:21px;line-height:1.3;margin-top:8px;font-weight:600;overflow-wrap:anywhere;}.stat .n{font-size:12px;color:var(--ink-2);line-height:1.5;margin-top:5px;overflow-wrap:anywhere;}.chart-card{padding:24px;min-width:0;max-width:100%;}.section[data-section="summary"] > .chart-card,.section[data-section="drawdown"] > .chart-card,.section[data-section="position"] > .chart-card,.section[data-section="ranking"] > .chart-card,.section[data-section="closed"] > .chart-card{width:100%;padding-left:0;padding-right:0;}.chart-canvas-wrap{position:relative;}.line-plot{height:410px;}.section[data-section="summary"] .line-plot{height:630px;}.timeline-card{background:var(--paper);overflow:visible;min-width:0;max-width:100%;}.holding-timeline{--ht-profit:var(--profit);--ht-loss:var(--loss);--ht-neutral:var(--ht-neutral-color);}.holding-timeline{--ht-axis-inset:126px;--ht-years-per-view:var(--ht-desktop-years);--ht-time-width:calc(max(0px, 100% - var(--ht-axis-inset)) * var(--ht-year-count) / var(--ht-years-per-view));}.ht-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;}.ht-scroll::-webkit-scrollbar{display:none;}.ht-canvas{width:calc(var(--ht-export-time-width, var(--ht-time-width)) + var(--ht-axis-inset));}.ht-scroll .ht-name{position:sticky;left:0;margin-bottom:5px;z-index:2;background:var(--paper);transition:background-color var(--dur-short) var(--ease-out),color var(--dur-short) var(--ease-out);}.ht-scroll .ht-row:hover .ht-name{background:var(--paper-hover);}.ht-scroll .ht-row[aria-pressed="true"] .ht-name{background:var(--paper-active)!important;}@media(max-width:480px){.holding-timeline{--ht-axis-inset:110px;--ht-years-per-view:var(--ht-mobile-years);}}.ht-scrollbar{display:block;width:100%;height:20px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;}.ht-scrollbar[hidden],.section-export-mode .ht-scrollbar{display:none;}.ht-scrollbar::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--rule);}.ht-scrollbar::-moz-range-track{height:4px;border-radius:999px;background:var(--rule);}.ht-scrollbar::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--ht-scroll-thumb);height:4px;border:0;border-radius:999px;background:var(--ink-3);}.ht-scrollbar::-moz-range-thumb{width:var(--ht-scroll-thumb);height:4px;border:0;border-radius:999px;background:var(--ink-3);}.ht-profit{--ht-tone:var(--ht-profit);}.ht-loss{--ht-tone:var(--ht-loss);}.ht-neutral{--ht-tone:var(--ht-neutral);}.ht-axis{position:relative;height:28px;margin-left:106px;margin-right:20px;color:var(--ink-2);font-size:12px;}.ht-axis span{position:absolute;transform:translateX(-50%);}.ht-axis span:first-child{transform:none;}.ht-axis span:last-child{transform:translateX(-100%);}.ht-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center;width:100%;height:60px;border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer;border-radius:6px;transition:background-color var(--dur-short) var(--ease-out),opacity var(--dur-short) var(--ease-out);}.ht-row:hover{background:var(--paper-hover);}.ht-row[aria-pressed="true"]{background:var(--paper-active);}.ht-row[data-linked="true"]{background:var(--paper-hover);}.ht-row[data-linked="true"] .ht-name{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--accent);}.ht-row[data-linked="true"] .ht-line::before,.ht-row[data-linked="true"] .ht-line::after{transform:scale(1.25);}.ht-row[data-linked="dim"]{opacity:.42;}.ht-name{font-size:13px;font-weight:500;color:var(--ink);white-space:nowrap;}.ht-track{position:relative;height:56px;margin:0 20px;}.ht-line{position:absolute;left:var(--ht-start);width:var(--ht-span);height:2px;top:37px;background:var(--ht-tone);}.ht-line::before,.ht-line::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--ht-tone);transition:transform var(--dur-short) var(--ease-out);}.ht-line::before{left:0;}.ht-line::after{right:0;}.ht-row[aria-pressed="true"] .ht-line::before,.ht-row[aria-pressed="true"] .ht-line::after{transform:scale(1.25);}.ht-line.ht-open::after{background:var(--paper);outline:1px solid var(--ht-tone);}.ht-annual{position:absolute;left:calc(var(--ht-start) + var(--ht-span));top:14px;transform:translateX(-50%);color:var(--ht-tone);font-size:13px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}.ht-detail{margin-top:18px;padding-top:18px;border-top:1px solid var(--rule);min-height:120px;}.ht-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}.ht-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;}.ht-detail-head b{font-weight:500;font-size:18px;color:var(--ink);}.ht-picture-preview{display:grid;place-items:center;width:clamp(56px,20vw,104px);height:36px;padding:0;border:none;background:var(--paper);overflow:hidden;cursor:zoom-in;border-radius:8px;transition:transform var(--dur-short) var(--ease-out);}.ht-picture-preview:hover{transform:scale(1.04);}.ht-picture-preview:active{transform:scale(.98);}.ht-picture-preview img{display:block;width:100%;height:34px;border-radius:8px;}.ht-picture-dialog{margin:auto;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:6px;background:var(--paper);color:var(--ink);animation:panel-enter var(--dur-short) var(--ease-out);}.ht-picture-dialog::backdrop{background:var(--backdrop-dark);}.ht-picture-dialog form{display:flex;justify-content:flex-end;}.ht-picture-dialog button{width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit;font-size:26px;cursor:pointer;transition:opacity var(--dur-micro) var(--ease-out);}.ht-picture-dialog button:hover{opacity:.7;}.ht-picture-dialog img{display:block;max-width:100%;max-height:calc(100dvh - 68px);object-fit:contain;margin-inline:auto;}.ht-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;}.ht-metric span{display:block;font-size:12px;color:var(--ink-2);}.ht-metric strong{display:block;font-weight:500;font-size:20px;margin-top:5px;color:var(--ink);font-variant-numeric:tabular-nums;}.ht-metric strong.ht-profit,.ht-metric strong.ht-loss{color:var(--ht-tone);}@media(max-width:480px){.ht-row{grid-template-columns:62px minmax(0,1fr);gap:8px;padding: 0 10px;}.ht-axis{margin-left:90px;}.ht-track{margin-inline:10px;}.ht-name,.ht-annual{font-size:12px;}.ht-metrics{column-gap:8px;}.ht-metric strong{font-size:clamp(12px,3.8vw,18px);}.ht-detail-head{font-size:11px;}}.timeline-empty{padding:32px;color:var(--ink-3);font-size:13px;}.table-box{border:1px solid var(--rule);padding:0;min-width:0;max-width:100%;}.table-scroll{overflow-x:auto;width:100%;max-width:100%;min-width:0;}table{width:100%;border-collapse:collapse;font-size:13px;}thead th{text-align:center;padding:12px 20px;font-size:11px;color:var(--ink-2);border-bottom:2px solid var(--rule-strong);font-weight:600;white-space:nowrap;}thead th:first-child,tbody td:first-child{text-align:left;}thead th:nth-child(2),tbody td.name{text-align:left;}tbody td{padding:11px 16px;border-bottom:1px solid var(--rule);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;}tbody tr{transition:background-color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out);}tbody tr:hover{background:var(--paper-row-hover);}#holdingsTable tbody tr[data-ticker]{cursor:pointer;}#holdingsTable tbody tr[data-selected="true"]{background:var(--paper-active);}#holdingsTable tbody tr[data-selected="true"] td.name{background:var(--paper-active);font-weight:600;}#holdingsTable tbody tr[data-dim="true"]{opacity:.45;}td.name{font-weight:500;text-align:left;}tbody tr.summary-row{font-weight:600;background:var(--paper-row-hover);}tbody tr.summary-row td{border-top:2px solid var(--rule-strong);}.section[data-section="holdings"] .table-box{border:0;width:100%;padding:0;}.section[data-section="holdings"] .table-scroll{width:100%;}#holdingsTable{width:100%;}#holdingsTable thead th{border-bottom:1px solid var(--rule);}#holdingsTable tbody td{border:0;}#holdingsTable tbody tr.summary-row td{border-top:1px solid var(--rule);}#annualReturnsTable thead th{border-bottom:1px solid var(--rule);font-size:12px;}#annualReturnsTable tbody td{border:0;}#annualReturnsTable tfoot td{border-top:1px solid var(--rule);}.section[data-section="annual_returns"] > .chart-card{width:100%;padding-left:0;padding-right:0;}#annualReturnsTable{width:100%;}#annualReturnsTable th,#annualReturnsTable td{white-space:nowrap!important;overflow-wrap:normal;word-break:normal;}@media(max-width:480px){#annualReturnsTable{table-layout:auto;font-size:12px;}#annualReturnsTable th,#annualReturnsTable td{padding-left:4px;padding-right:4px;}#annualReturnsTable tfoot td{padding-left:4px!important;padding-right:4px!important;}}.cal-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;}.cal-toggles{position:relative;display:inline-flex;gap:2px;padding:2px;border-radius:6px;background:var(--surface-control);}.cal-toggle-pill{position:absolute;top:2px;bottom:2px;left:2px;width:44px;border-radius:4px;background:var(--surface-elevated);box-shadow:var(--shadow-pill);pointer-events:none;transform-origin:left center;transition:transform var(--dur-short) var(--ease-out);}.cal-btn,.cal-metric-btn{position:relative;z-index:1;border:0;border-radius:4px;background:transparent;padding:7px 12px;font-size:12px;font-family:inherit;color:var(--ink-3);cursor:pointer;transition:color var(--dur-short) var(--ease-out),background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.cal-btn:hover,.cal-metric-btn:hover{color:var(--ink);}.cal-btn:active,.cal-metric-btn:active{transform:translateY(1px);}.cal-btn.active,.cal-metric-btn.active{background:var(--cal-pill);color:var(--ink);font-weight:500;}.cal-toggles.has-pill .cal-btn.active,.cal-toggles.has-pill .cal-metric-btn.active{background:transparent;}.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}.cal-nav-btn{background:transparent;border:0;border-radius:6px;width:40px;height:40px;padding:0;font-size:20px;color:var(--ink-3);cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.cal-nav-btn:hover{background:var(--paper-hover);color:var(--ink);}.cal-nav-btn:active{transform:scale(.94);}.cal-title{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;}.cal-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;will-change:transform,opacity;}.cal-grid.month{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}.cal-cell{height:62px;min-width:0;padding:9px 2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:transparent;border:0;border-top:1px solid var(--cal-rule);color:var(--ink);font-family:inherit;box-sizing:border-box;border-radius:4px;transition:background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.cal-cell[data-date]{cursor:pointer;}.cal-cell[data-date]:not(:disabled):hover{background:var(--paper-hover);}.cal-cell[data-date]:not(:disabled):active{transform:scale(.97);}.cal-cell:disabled{color:var(--ink-disabled);cursor:default;}.cal-cell .day-num{font-size:12px;font-weight:400;}.cal-cell .day-value{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;}.cal-cell[aria-pressed="true"]{background:var(--paper-active);outline:1px solid var(--ink);outline-offset:-1px;border-radius:4px;}.cal-cell:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px;}.cal-cell.weekday{border:0;height:auto;padding:0 0 12px;font-size:11px;color:var(--ink-3);display:block;text-align:center;}.cal-grid.month .cal-cell{height:88px;padding:16px 8px;}.cal-grid.month .day-num,.cal-grid.month .day-value{font-size:14px;}.cal-detail{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--cal-rule);font-size:12px;}.cal-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}.cal-detail-date{color:var(--ink-3);font-variant-numeric:tabular-nums;}.cal-detail-values{display:flex;gap:18px;font-variant-numeric:tabular-nums;white-space:nowrap;}@media(max-width:600px){.cal-controls{gap:8px;}.cal-btn,.cal-metric-btn{padding:10px 9px;min-height:44px;}.cal-nav-btn{width:44px;height:44px;}.cal-cell{height:60px;}.cal-cell .day-value{font-size:11px;}.cal-grid.month .cal-cell{height:84px;}.cal-grid.month .day-value{font-size:13px;}.cal-detail-values{gap:12px;}}@media (max-width:880px){.line-plot{height:330px;}.section[data-section="summary"] .line-plot{height:510px;}}@media (max-width:600px){:root{--pad:10px;}body{padding:3px;max-width:780px;}.masthead{padding-bottom:12px;margin-bottom:24px;}.section{margin-bottom:24px;}.section-head{gap:8px;padding-bottom:8px;margin-bottom:4px;flex-wrap:wrap;}.section-head h2{font-size:16px;}.cell{padding:9px 4px;}.cell .val{font-size:26px;margin-top:6px;white-space:nowrap;}.chart-card{padding:14px;}.line-plot{height:225px;}.section[data-section="summary"] .line-plot{height:360px;}table{font-size:11px;}thead th{padding:8px;font-size:9px;text-align:center;}tbody td{padding:8px;text-align:center;}.section[data-section="summary"] .chart-card,.section[data-section="drawdown"] .chart-card,.section[data-section="position"] .chart-card{margin-left:0;margin-right:0;width:100%;padding:8px 0 0;}.table-scroll thead th:nth-child(2){position:sticky;left:0;z-index:2;background:var(--paper);}.table-scroll tbody td.name{position:sticky;left:0;z-index:1;background:var(--paper);}.table-scroll tbody tr:hover td.name,.table-scroll tbody tr.summary-row td.name{background:var(--paper-row-hover);}.table-scroll tbody tr[data-selected="true"] td.name{background:var(--paper-active);}}.section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) .section-head{padding-bottom:0;margin-bottom:0;}.section:is([data-section="summary"],[data-section="drawdown"],[data-section="position"]) > .chart-card{padding-top:12px;}@media(max-width:600px){.date-filter{gap:6px;margin-top:16px;}.date-filter label{gap:3px;font-size:10px;}.save-btn{font-size:10px;}.stat .v{font-size:20px;}.strip,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 24px;}.section[data-section="overview"],.section[data-section="stats"]{margin-bottom:32px;}.section[data-section="overview"] .section-head,.section[data-section="stats"] .section-head{margin-bottom:18px;}}.date-input-shell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:108px;height:36px;background:var(--surface-control);border-radius:6px;flex:none;font-size:12px;font-variant-numeric:tabular-nums;transition:background-color var(--dur-micro) var(--ease-out);}.date-input-shell:hover{background:var(--paper-active);}.date-filter .date-input-shell input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;cursor:pointer;}.date-input-shell:focus-within{outline:2px solid var(--focus-ring);outline-offset:2px;}@media(max-width:600px){.date-input-shell{width:86px;font-size:10px;}}#portfolioAllocation{--alloc-ink:light-dark(#202a2d,#e8eff1);--alloc-muted:light-dark(#7e898d,#a1afb6);background:var(--paper);color:var(--alloc-ink);padding:12px 0;font-family:var(--font-sans);box-sizing:border-box;}#portfolioAllocation .market-labels,#portfolioAllocation .bar{display:flex;gap:5px;}#portfolioAllocation .market-label{min-width:0;font-size:12px;line-height:1.5;margin-bottom:10px;}#portfolioAllocation .market-label span{display:block;color:var(--alloc-muted);font-variant-numeric:tabular-nums;}#portfolioAllocation .bar{height:32px;margin-bottom:28px;}#portfolioAllocation .market-segments{display:flex;min-width:0;border-radius:3px;overflow:hidden;}#portfolioAllocation .segment{min-width:0;box-sizing:border-box;border-right:1px solid var(--paper);cursor:pointer;transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out);}#portfolioAllocation .segment:last-child{border-right:0;}#portfolioAllocation .segment.active{box-shadow:inset 0 0 0 2px var(--alloc-ink);}#portfolioAllocation .segment.dim{opacity:.32;}#portfolioAllocation .segment:hover{opacity:.92;}#portfolioAllocation .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;}#portfolioAllocation .market-list{display:grid;align-content:start;gap:2px;}#portfolioAllocation .entry{display:grid;grid-template-columns:8px minmax(0,1fr) 54px;align-items:center;gap:10px;min-height:44px;padding:4px 8px;margin-inline:-8px;width:calc(100% + 16px);border-radius:6px;background:transparent;border:0;text-align:left;font:12px var(--font-sans);color:var(--alloc-ink);box-sizing:border-box;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}#portfolioAllocation .entry:hover{background:var(--paper-hover);}#portfolioAllocation .entry:active{transform:translateY(1px);}#portfolioAllocation .entry.dim{opacity:.42;}#portfolioAllocation .swatch{width:8px;height:8px;border-radius:2px;transition:transform var(--dur-short) var(--ease-out);}#portfolioAllocation .entry[aria-pressed=true] .swatch{transform:scale(1.25);}#portfolioAllocation .name{line-height:1.5;overflow-wrap:anywhere;}#portfolioAllocation .pct{text-align:right;font-variant-numeric:tabular-nums;}#portfolioAllocation .entry[aria-pressed=true]{background:var(--paper-active);}#portfolioAllocation .entry[aria-pressed=true] .name{text-decoration:underline;text-underline-offset:5px;}#portfolioAllocation .market-list-head{font-size:11px;color:var(--alloc-muted);margin-bottom:6px;}@media(max-width:460px){#portfolioAllocation{padding:8px 0;}#portfolioAllocation .bar{height:28px;}#portfolioAllocation .legend{grid-template-columns:minmax(0,1fr);gap:20px;}}#page[data-theme="soft_shadow"],#page[data-theme="warm_gray"]{--module-fill:#fff;--module-border:#eeeeec;--module-shadow:0 3px 14px rgba(30,35,30,.055);}#page[data-theme="warm_gray"]{--module-fill:#fcfbf8;--module-border:#e6e1d8;--module-shadow:none;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section{background:var(--module-fill);border:1px solid var(--module-border);border-radius:12px;box-shadow:var(--module-shadow);padding:20px 0;margin-bottom:20px;min-width:0;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section > .section-head{margin-left:18px;margin-right:18px;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) .chart-card{background:transparent;}@media(max-width:480px){#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section{padding-top:18px;padding-bottom:18px;}#page:is([data-theme="soft_shadow"],[data-theme="warm_gray"]) > .section > .section-head{margin-left:12px;margin-right:12px;}}#page>.section{margin-inline:var(--section-out,0px);width:calc(100% - 2 * var(--section-out,0px))}#page>.section>:not(.section-head){margin-inline:var(--section-in,0px);width:calc(100% - 2 * var(--section-in,0px))}body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}.line-host{display:grid;grid-template:"reading legend" minmax(28px,auto) "plot plot" auto / minmax(0,1fr) auto;row-gap:6px;}.line-reading{grid-area:reading;align-self:center;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;min-width:0;min-height:22px;transition:color var(--dur-micro) var(--ease-out);}.line-reading-date{color:var(--ink-2);font-size:11px;}.line-reading-item{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;}.line-reading-swatch{width:6px;height:6px;border-radius:50%;display:inline-block;transform:translateY(-1px);flex:none;}.line-reading-name{color:var(--ink-2);font-size:11px;}.line-reading-val{font-weight:600;color:var(--ink);}.line-reading-delta{font-size:11px;font-weight:500;}.line-reading-delta.up{color:var(--profit);}.line-reading-delta.down{color:var(--loss);}.line-reading-badge{font-size:10px;color:var(--ink-2);background:var(--surface-control);padding:1px 6px;border-radius:4px;}.line-reading-hint{font-size:10px;color:var(--ink-3);}.line-legend{grid-area:legend;display:flex;align-items:center;justify-content:flex-end;gap:4px;}.line-legend button{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:6px;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:5px 8px;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.line-legend button:hover{background:var(--paper-hover);color:var(--ink);}.line-legend button:active{transform:translateY(1px);}.line-legend button::before{content:"";width:12px;height:2px;border-radius:1px;background:var(--line);transition:opacity var(--dur-short) var(--ease-out);}.line-legend button[aria-pressed="false"]{opacity:.42;}.line-plot{grid-area:plot;position:relative;min-width:0;min-height:0;touch-action:pan-y;cursor:crosshair;border-radius:4px;}.line-plot:focus-visible{outline-offset:4px;}.line-plot canvas,.line-plot svg{display:block;width:100%;height:100%;}.line-plot .line-layer-overlay{position:absolute;inset:0;pointer-events:none;}.line-plot svg{height:calc(100% - 24px);}.line-dates{position:absolute;bottom:15px;inset-inline:0;display:flex;justify-content:space-between;font-size:10px;color:var(--ink-2);font-variant-numeric:tabular-nums;}.line-ranges{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:4px var(--ranges-out,0px) 12px;width:calc(100% - 2 * var(--ranges-out,0px));padding-inline:2px;}.line-range-group{position:relative;display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:6px;background:var(--surface-control);}.line-range-pill{position:absolute;top:2px;bottom:2px;left:2px;width:44px;border-radius:4px;background:var(--surface-elevated);box-shadow:var(--shadow-pill);pointer-events:none;transform-origin:left center;transition:transform var(--dur-short) var(--ease-out);}.line-range-btn{position:relative;z-index:1;border:0;border-radius:4px;background:transparent;color:var(--ink-3);font:inherit;font-size:11px;padding:4px 9px;min-height:26px;cursor:pointer;white-space:nowrap;transition:color var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.line-range-btn:hover{color:var(--ink);}.line-range-btn:active{transform:translateY(1px);}.line-range-btn[aria-pressed="true"]{color:var(--ink);font-weight:600;}.line-range-meta{font-size:10px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;}.line-reset-btn{border:0;border-radius:4px;background:transparent;color:var(--ink-2);font:inherit;font-size:11px;padding:4px 8px;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.line-reset-btn:hover{background:var(--paper-hover);color:var(--ink);}.line-reset-btn:active{transform:translateY(1px);}.rank-row,.closed-row{display:grid;align-items:center;grid-template-columns:minmax(96px,172px) minmax(0,1fr) minmax(62px,96px);min-height:44px;font-size:12px;gap:8px;padding-inline:8px;margin-inline:-8px;width:calc(100% + 16px);border-radius:6px;transition:background-color var(--dur-micro) var(--ease-out),opacity var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out);}.rank-row[data-ticker]{cursor:pointer;}.rank-row[data-ticker]:hover,.closed-row:hover{background:var(--paper-hover);}.rank-row[data-ticker]:active{transform:translateY(1px);}.rank-row[data-selected="true"]{background:var(--paper-active);}.rank-row[data-selected="true"]>span:first-child{color:var(--ink);font-weight:600;}.rank-row[data-dim="true"]{opacity:.36;}.rank-row>span:last-child,.closed-row>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;}.rank-row>span:first-child,.closed-row>span:first-child{color:var(--ink-2);overflow-wrap:anywhere;}.rank-plot{height:100%;position:relative;background:linear-gradient(var(--rule),var(--rule)) center/1px 100% no-repeat;}.rank-line,.closed-bar{position:absolute;inset:50% auto auto 0;color:var(--ink-3);}.rank-line::before,.rank-line::after,.closed-bar::before{position:absolute;content:"";background:currentColor;transform:translateY(-50%);transition:transform var(--dur-short) var(--ease-out);}.rank-line,.closed-bar{right:0;}.rank-line.up,.closed-row.up .closed-bar{color:var(--profit);}.rank-line.down,.closed-row.down .closed-bar{color:var(--loss);}.rank-line::before,.closed-bar::before{left:var(--left);width:var(--span);height:1.5px;}.rank-line::after{left:var(--end);width:7px;height:7px;border-radius:50%;transform:translate(-50%,-50%);}.rank-row[data-selected="true"] .rank-line::after{transform:translate(-50%,-50%) scale(1.38);}.closed-bar::before{height:12px;}.rank-axis{color:var(--ink-2);font-size:10px;padding-top:8px;cursor:default;}.rank-axis>div{display:grid;grid-template-columns:1fr auto 1fr;}.rank-axis>div span:nth-child(3){text-align:right;}.rank-axis>div span:last-child{grid-column:1/-1;text-align:center;margin-top:5px;}#annualReturnsTable tfoot td{padding:8px;text-align:center;font-weight:700;}#annualReturnsTable tfoot td:first-child{padding:11px 16px;text-align:left;}#annualReturnsTable :is(tbody,tfoot) td:last-child,#annualReturnsTable tbody .up,#annualReturnsTable tbody .down{font-weight:600;}#annualReturnsTable th:first-child,#annualReturnsTable tbody td:first-child{text-align:left;}@media(max-width:600px){.line-host{grid-template:"reading" minmax(28px,auto) "plot" auto "legend" auto / minmax(0,1fr);}.line-reading{font-size:11px;gap:2px 8px;}.line-legend{justify-content:center;flex-wrap:wrap;}.line-legend button{padding:6px 10px;min-height:36px;}.line-range-btn{padding:6px 10px;min-height:32px;}.line-range-meta{display:none;}.rank-row,.closed-row{grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(52px,20%);margin-inline:0;width:100%;padding-inline:4px;}#portfolioAllocation .entry{margin-inline:0;width:100%;padding-inline:4px;}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}}#section-overview,#section-summary,#section-position,#section-allocation,#section-ranking,#section-calendar,#section-holdings,#section-timeline,#section-annual_returns{--section-in:14px;--section-out:6px;}</style>
 </head>
 <body>
 
@@ -23,7 +24,7 @@
 <span class="idx">01</span>
 <h2>概览</h2>
 
-<time class="report-timestamp" datetime="2026-12-23T16:31+08:00">更新于 2026-12-23 16:31</time>
+<time class="report-timestamp" datetime="2026-12-23T17:14+08:00">更新于 2026-12-23 17:14</time>
 
 <div class="page-toc">
 
@@ -45,7 +46,7 @@
 <div class="chart-card">
 <div class="chart-canvas-wrap">
 
-<div id="chartMaster" class="line-host"><div class="line-reading">2026-12-23　收益率 -2.58%</div><div class="line-legend"><button type="button" aria-pressed="true" style="--line:#236449">收益率</button></div><div class="line-plot" tabindex="0" role="group" aria-label="资产与收益走势"><svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 6H400M0 28H400M0 49H400M0 71H400M0 92H400" stroke="#eae8e4" vector-effect="non-scaling-stroke"/><path d="M0.0,46.3L3.4,48.6L6.8,59.9L10.2,51.7L13.6,11.9L16.9,35.3L20.3,60.2L23.7,58.8L27.1,55.8L30.5,63.3L33.9,59.6L37.3,58.9L40.7,59.4L44.1,59.4L47.5,59.3L50.8,59.4L54.2,60.4L57.6,60.6L61.0,60.0L64.4,59.8L67.8,56.9L71.2,56.2L74.6,56.1L78.0,55.7L81.4,55.9L84.7,59.0L88.1,61.1L91.5,60.9L94.9,61.1L98.3,59.3L101.7,61.3L105.1,61.5L108.5,61.7L111.9,59.4L115.3,54.8L118.6,57.6L122.0,60.8L125.4,63.1L128.8,62.9L132.2,59.1L135.6,53.8L139.0,56.1L142.4,55.5L145.8,56.1L149.2,57.9L152.5,60.3L155.9,57.8L159.3,58.2L162.7,62.2L166.1,62.1L169.5,62.5L172.9,58.0L176.3,59.7L179.7,59.5L183.1,62.0L186.4,62.8L189.8,63.0L193.2,57.1L196.6,55.2L200.0,54.7L203.4,56.9L206.8,58.0L210.2,54.4L213.6,56.3L216.9,57.5L220.3,56.5L223.7,56.5L227.1,57.9L230.5,62.1L233.9,64.4L237.3,62.3L240.7,62.3L244.1,61.7L247.5,60.2L250.8,65.7L254.2,63.6L257.6,64.4L261.0,67.3L264.4,64.9L267.8,65.1L271.2,66.2L274.6,67.8L278.0,69.4L281.4,64.9L284.7,59.8L288.1,61.7L291.5,59.8L294.9,58.6L298.3,59.8L301.7,60.5L305.1,66.2L308.5,76.1L311.9,79.2L315.3,82.0L318.6,81.5L322.0,85.3L325.4,84.2L328.8,84.8L332.2,85.1L335.6,86.1L339.0,81.3L342.4,76.4L345.8,58.3L349.2,54.2L352.5,41.4L355.9,44.3L359.3,43.5L362.7,42.0L366.1,46.3L369.5,46.6L372.9,47.6L376.3,47.7L379.7,50.6L383.1,50.1L386.4,49.4L389.8,46.6L393.2,47.5L396.6,49.8L400.0,49.0" fill="none" stroke="#236449" vector-effect="non-scaling-stroke" stroke-width="1.4"/></svg><span class="line-dates"><span>01/01</span><span>12/23</span></span></div></div>
+<div id="chartMaster" class="line-host"><div class="line-reading"><span class="line-reading-date">2026-12-23</span><span class="line-reading-item"><i class="line-reading-swatch" style="background:#236449"></i><span class="line-reading-name">收益率</span><span class="line-reading-val">-2.58%</span></span></div><div class="line-legend"><button type="button" aria-pressed="true" style="--line:#236449">收益率</button></div><div class="line-plot" tabindex="0" role="group" aria-label="资产与收益走势"><svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 6H400M0 28H400M0 49H400M0 71H400M0 92H400" stroke="#eae8e4" vector-effect="non-scaling-stroke"/><defs><linearGradient id="grad-236449-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#236449" stop-opacity="0.13"/><stop offset="100%" stop-color="#236449" stop-opacity="0.005"/></linearGradient></defs><line x1="0" y1="46.5" x2="400" y2="46.5" stroke="#c9c3b8" vector-effect="non-scaling-stroke"/><path d="M0.0,46.5L76.4,48.6L94.4,59.2L98.9,51.5L140.4,14.3L142.7,36.2L156.2,59.5L170.8,58.2L174.2,55.4L203.4,62.3L205.6,58.9L232.6,58.3L233.7,58.8L234.8,58.8L236.0,58.6L237.1,58.8L240.4,59.7L241.6,59.8L242.7,59.3L243.8,59.1L244.9,56.4L248.3,55.7L249.4,55.6L250.6,55.3L251.7,55.5L252.8,58.4L256.2,60.3L257.3,60.1L258.4,60.3L259.6,58.6L260.7,60.5L264.0,60.7L265.2,60.9L266.3,58.7L267.4,54.4L268.5,57.0L271.9,60.0L273.0,62.2L274.2,62.0L275.3,58.4L276.4,53.5L279.8,55.6L280.9,55.0L282.0,55.7L283.1,57.3L284.3,59.5L287.6,57.2L288.8,57.6L289.9,61.3L291.0,61.3L292.1,61.7L295.5,57.4L296.6,59.0L297.8,58.8L298.9,61.1L300.0,61.9L303.4,62.1L304.5,56.6L305.6,54.8L306.7,54.3L307.9,56.4L311.2,57.4L312.4,54.1L313.5,55.9L314.6,57.0L315.7,56.0L319.1,56.0L320.2,57.3L321.3,61.3L322.5,63.4L323.6,61.4L327.0,61.4L328.1,60.9L329.2,59.5L330.3,64.6L331.5,62.7L334.8,63.4L336.0,66.2L337.1,63.9L338.2,64.0L339.3,65.1L342.7,66.6L343.8,68.1L344.9,63.9L346.1,59.1L347.2,60.9L350.6,59.1L351.7,58.0L352.8,59.1L353.9,59.8L355.1,65.1L358.4,74.4L359.6,77.3L360.7,79.9L361.8,79.4L362.9,82.9L366.3,81.9L367.4,82.5L368.5,82.8L369.7,83.7L370.8,79.2L374.2,74.6L375.3,57.7L376.4,53.9L377.5,41.9L378.7,44.6L382.0,43.8L383.1,42.5L384.3,46.4L385.4,46.8L386.5,47.7L389.9,47.7L391.0,50.5L392.1,50.0L393.3,49.4L394.4,46.8L397.8,47.6L398.9,49.7L400.0,49.0L400.0,92L0.0,92Z" fill="url(#grad-236449-l)"/><path d="M0.0,46.5L76.4,48.6L94.4,59.2L98.9,51.5L140.4,14.3L142.7,36.2L156.2,59.5L170.8,58.2L174.2,55.4L203.4,62.3L205.6,58.9L232.6,58.3L233.7,58.8L234.8,58.8L236.0,58.6L237.1,58.8L240.4,59.7L241.6,59.8L242.7,59.3L243.8,59.1L244.9,56.4L248.3,55.7L249.4,55.6L250.6,55.3L251.7,55.5L252.8,58.4L256.2,60.3L257.3,60.1L258.4,60.3L259.6,58.6L260.7,60.5L264.0,60.7L265.2,60.9L266.3,58.7L267.4,54.4L268.5,57.0L271.9,60.0L273.0,62.2L274.2,62.0L275.3,58.4L276.4,53.5L279.8,55.6L280.9,55.0L282.0,55.7L283.1,57.3L284.3,59.5L287.6,57.2L288.8,57.6L289.9,61.3L291.0,61.3L292.1,61.7L295.5,57.4L296.6,59.0L297.8,58.8L298.9,61.1L300.0,61.9L303.4,62.1L304.5,56.6L305.6,54.8L306.7,54.3L307.9,56.4L311.2,57.4L312.4,54.1L313.5,55.9L314.6,57.0L315.7,56.0L319.1,56.0L320.2,57.3L321.3,61.3L322.5,63.4L323.6,61.4L327.0,61.4L328.1,60.9L329.2,59.5L330.3,64.6L331.5,62.7L334.8,63.4L336.0,66.2L337.1,63.9L338.2,64.0L339.3,65.1L342.7,66.6L343.8,68.1L344.9,63.9L346.1,59.1L347.2,60.9L350.6,59.1L351.7,58.0L352.8,59.1L353.9,59.8L355.1,65.1L358.4,74.4L359.6,77.3L360.7,79.9L361.8,79.4L362.9,82.9L366.3,81.9L367.4,82.5L368.5,82.8L369.7,83.7L370.8,79.2L374.2,74.6L375.3,57.7L376.4,53.9L377.5,41.9L378.7,44.6L382.0,43.8L383.1,42.5L384.3,46.4L385.4,46.8L386.5,47.7L389.9,47.7L391.0,50.5L392.1,50.0L393.3,49.4L394.4,46.8L397.8,47.6L398.9,49.7L400.0,49.0" fill="none" stroke="#236449" vector-effect="non-scaling-stroke" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="line-dates"><span>01/01</span><span>12/23</span></span></div></div>
 </div>
 </div>
 </div>
@@ -58,7 +59,7 @@
 <div class="chart-card">
 <div class="chart-canvas-wrap">
 
-<div id="chartPosition" class="line-host"><div class="line-reading">2026-12-23　仓位 99.84%</div><div class="line-legend"><button type="button" aria-pressed="true" style="--line:#111111">仓位</button></div><div class="line-plot" tabindex="0" role="group" aria-label="仓位率"><svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0.0,24.2L3.4,24.2L6.8,24.2L10.2,41.6L13.6,24.2L16.9,24.2L20.3,76.9L23.7,68.4L27.1,62.0L30.5,25.7L33.9,23.7L37.3,24.5L40.7,25.8L44.1,24.2L47.5,22.9L50.8,22.9L54.2,22.9L57.6,22.9L61.0,22.9L64.4,22.9L67.8,23.0L71.2,23.0L74.6,23.0L78.0,23.0L81.4,23.0L84.7,23.0L88.1,22.9L91.5,21.8L94.9,21.8L98.3,21.8L101.7,23.7L105.1,23.7L108.5,23.7L111.9,23.7L115.3,23.7L118.6,23.7L122.0,23.7L125.4,23.7L128.8,23.7L132.2,23.7L135.6,23.0L139.0,23.0L142.4,23.0L145.8,23.0L149.2,21.2L152.5,21.1L155.9,21.4L159.3,21.4L162.7,23.2L166.1,23.2L169.5,23.2L172.9,23.2L176.3,23.2L179.7,23.2L183.1,23.2L186.4,23.2L189.8,23.2L193.2,23.2L196.6,23.3L200.0,23.3L203.4,23.2L206.8,23.2L210.2,23.3L213.6,23.2L216.9,23.2L220.3,23.2L223.7,23.2L227.1,23.2L230.5,23.2L233.9,23.2L237.3,23.5L240.7,23.5L244.1,23.5L247.5,24.0L250.8,24.0L254.2,24.0L257.6,24.0L261.0,24.0L264.4,24.0L267.8,24.0L271.2,24.0L274.6,24.0L278.0,23.6L281.4,23.6L284.7,23.8L288.1,23.7L291.5,23.7L294.9,24.9L298.3,24.9L301.7,24.9L305.1,24.2L308.5,24.2L311.9,24.2L315.3,23.9L318.6,24.2L322.0,24.2L325.4,24.2L328.8,24.2L332.2,24.2L335.6,28.0L339.0,27.7L342.4,27.5L345.8,24.2L349.2,24.2L352.5,34.6L355.9,31.5L359.3,28.8L362.7,28.7L366.1,24.4L369.5,24.4L372.9,24.4L376.3,24.4L379.7,24.4L383.1,24.4L386.4,30.8L389.8,24.4L393.2,24.4L396.6,24.4L400.0,24.4" fill="none" stroke="#111111" vector-effect="non-scaling-stroke" stroke-width="1.4"/></svg><span class="line-dates"><span>01/01</span><span>12/23</span></span></div></div>
+<div id="chartPosition" class="line-host"><div class="line-reading"><span class="line-reading-date">2026-12-23</span><span class="line-reading-item"><i class="line-reading-swatch" style="background:#111111"></i><span class="line-reading-name">仓位</span><span class="line-reading-val">99.84%</span></span></div><div class="line-legend"><button type="button" aria-pressed="true" style="--line:#111111">仓位</button></div><div class="line-plot" tabindex="0" role="group" aria-label="仓位率"><svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none"><defs><linearGradient id="grad-111111-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#111111" stop-opacity="0.13"/><stop offset="100%" stop-color="#111111" stop-opacity="0.005"/></linearGradient></defs><path d="M0.0,19.9L76.4,19.9L94.4,19.9L98.9,40.3L140.4,19.9L142.7,19.9L156.2,81.6L170.8,71.7L174.2,64.2L203.4,21.7L205.6,19.4L232.6,20.3L233.7,21.9L234.8,19.9L236.0,18.5L237.1,18.5L240.4,18.5L241.6,18.5L242.7,18.5L243.8,18.5L244.9,18.6L248.3,18.6L249.4,18.6L250.6,18.6L251.7,18.6L252.8,18.5L256.2,18.5L257.3,17.2L258.4,17.2L259.6,17.2L260.7,19.4L264.0,19.4L265.2,19.4L266.3,19.4L267.4,19.4L268.5,19.4L271.9,19.4L273.0,19.4L274.2,19.4L275.3,19.4L276.4,18.6L279.8,18.6L280.9,18.6L282.0,18.6L283.1,16.5L284.3,16.4L287.6,16.7L288.8,16.7L289.9,18.8L291.0,18.8L292.1,18.8L295.5,18.9L296.6,18.9L297.8,18.9L298.9,18.8L300.0,18.8L303.4,18.8L304.5,18.9L305.6,18.9L306.7,18.9L307.9,18.9L311.2,18.9L312.4,18.9L313.5,18.9L314.6,18.9L315.7,18.9L319.1,18.9L320.2,18.9L321.3,18.8L322.5,18.8L323.6,19.2L327.0,19.2L328.1,19.2L329.2,19.7L330.3,19.7L331.5,19.7L334.8,19.7L336.0,19.7L337.1,19.7L338.2,19.7L339.3,19.7L342.7,19.7L343.8,19.2L344.9,19.3L346.1,19.6L347.2,19.4L350.6,19.4L351.7,20.9L352.8,20.9L353.9,20.9L355.1,19.9L358.4,19.9L359.6,19.9L360.7,19.6L361.8,19.9L362.9,19.9L366.3,19.9L367.4,19.9L368.5,19.9L369.7,24.4L370.8,24.1L374.2,23.8L375.3,19.9L376.4,19.9L377.5,32.2L378.7,28.5L382.0,25.3L383.1,25.3L384.3,20.2L385.4,20.2L386.5,20.2L389.9,20.2L391.0,20.2L392.1,20.2L393.3,27.8L394.4,20.2L397.8,20.2L398.9,20.2L400.0,20.2L400.0,92L0.0,92Z" fill="url(#grad-111111-l)"/><path d="M0.0,19.9L76.4,19.9L94.4,19.9L98.9,40.3L140.4,19.9L142.7,19.9L156.2,81.6L170.8,71.7L174.2,64.2L203.4,21.7L205.6,19.4L232.6,20.3L233.7,21.9L234.8,19.9L236.0,18.5L237.1,18.5L240.4,18.5L241.6,18.5L242.7,18.5L243.8,18.5L244.9,18.6L248.3,18.6L249.4,18.6L250.6,18.6L251.7,18.6L252.8,18.5L256.2,18.5L257.3,17.2L258.4,17.2L259.6,17.2L260.7,19.4L264.0,19.4L265.2,19.4L266.3,19.4L267.4,19.4L268.5,19.4L271.9,19.4L273.0,19.4L274.2,19.4L275.3,19.4L276.4,18.6L279.8,18.6L280.9,18.6L282.0,18.6L283.1,16.5L284.3,16.4L287.6,16.7L288.8,16.7L289.9,18.8L291.0,18.8L292.1,18.8L295.5,18.9L296.6,18.9L297.8,18.9L298.9,18.8L300.0,18.8L303.4,18.8L304.5,18.9L305.6,18.9L306.7,18.9L307.9,18.9L311.2,18.9L312.4,18.9L313.5,18.9L314.6,18.9L315.7,18.9L319.1,18.9L320.2,18.9L321.3,18.8L322.5,18.8L323.6,19.2L327.0,19.2L328.1,19.2L329.2,19.7L330.3,19.7L331.5,19.7L334.8,19.7L336.0,19.7L337.1,19.7L338.2,19.7L339.3,19.7L342.7,19.7L343.8,19.2L344.9,19.3L346.1,19.6L347.2,19.4L350.6,19.4L351.7,20.9L352.8,20.9L353.9,20.9L355.1,19.9L358.4,19.9L359.6,19.9L360.7,19.6L361.8,19.9L362.9,19.9L366.3,19.9L367.4,19.9L368.5,19.9L369.7,24.4L370.8,24.1L374.2,23.8L375.3,19.9L376.4,19.9L377.5,32.2L378.7,28.5L382.0,25.3L383.1,25.3L384.3,20.2L385.4,20.2L386.5,20.2L389.9,20.2L391.0,20.2L392.1,20.2L393.3,27.8L394.4,20.2L397.8,20.2L398.9,20.2L400.0,20.2" fill="none" stroke="#111111" vector-effect="non-scaling-stroke" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="line-dates"><span>01/01</span><span>12/23</span></span></div></div>
 </div>
 </div>
 </div>
@@ -69,7 +70,7 @@
 <h2>结构分布</h2>
 </div>
 
-<div id="portfolioAllocation" class="allocation-strip"><div class="market-labels"><div class="market-label" style="flex:83.67527">港股<span>83.7%</span></div><div class="market-label" style="flex:16.32473">美股<span>16.3%</span></div></div><div class="bar" role="img" aria-label="各市场及标的占总持仓比例"><div class="market-segments" style="flex:83.67527"><i class="segment" data-name="康方" style="flex:838610.82;background:hsl(161 21% 47%)"></i><i class="segment" data-name="亚盛" style="flex:803176.56;background:hsl(161 21% 54%)"></i><i class="segment" data-name="腾讯" style="flex:154318.77;background:hsl(161 21% 61%)"></i><i class="segment" data-name="海螺" style="flex:149440.14;background:hsl(161 21% 68%)"></i><i class="segment" data-name="赣锋" style="flex:146993.98;background:hsl(161 21% 75%)"></i></div><div class="market-segments" style="flex:16.32473"><i class="segment" data-name="拼多多" style="flex:143803.43;background:hsl(205 12% 36%)"></i><i class="segment" data-name="SMMT" style="flex:137637.9;background:hsl(205 12% 44%)"></i><i class="segment" data-name="新氧" style="flex:126805.29;background:hsl(205 12% 52%)"></i></div></div><div class="legend"><div class="market-list"><div class="market-list-head">港股</div><button class="entry" type="button" data-name="康方" aria-pressed="false" aria-label="康方，港股，占总持仓33.53%"><i class="swatch" style="background:hsl(161 21% 47%)"></i><span class="name">康方</span><span class="pct">33.5%</span></button><button class="entry" type="button" data-name="亚盛" aria-pressed="false" aria-label="亚盛，港股，占总持仓32.12%"><i class="swatch" style="background:hsl(161 21% 54%)"></i><span class="name">亚盛</span><span class="pct">32.1%</span></button><button class="entry" type="button" data-name="腾讯" aria-pressed="false" aria-label="腾讯，港股，占总持仓6.17%"><i class="swatch" style="background:hsl(161 21% 61%)"></i><span class="name">腾讯</span><span class="pct">6.2%</span></button><button class="entry" type="button" data-name="海螺" aria-pressed="false" aria-label="海螺，港股，占总持仓5.98%"><i class="swatch" style="background:hsl(161 21% 68%)"></i><span class="name">海螺</span><span class="pct">6.0%</span></button><button class="entry" type="button" data-name="赣锋" aria-pressed="false" aria-label="赣锋，港股，占总持仓5.88%"><i class="swatch" style="background:hsl(161 21% 75%)"></i><span class="name">赣锋</span><span class="pct">5.9%</span></button></div><div class="market-list"><div class="market-list-head">美股</div><button class="entry" type="button" data-name="拼多多" aria-pressed="false" aria-label="拼多多，美股，占总持仓5.75%"><i class="swatch" style="background:hsl(205 12% 36%)"></i><span class="name">拼多多</span><span class="pct">5.8%</span></button><button class="entry" type="button" data-name="SMMT" aria-pressed="false" aria-label="SMMT，美股，占总持仓5.50%"><i class="swatch" style="background:hsl(205 12% 44%)"></i><span class="name">SMMT</span><span class="pct">5.5%</span></button><button class="entry" type="button" data-name="新氧" aria-pressed="false" aria-label="新氧，美股，占总持仓5.07%"><i class="swatch" style="background:hsl(205 12% 52%)"></i><span class="name">新氧</span><span class="pct">5.1%</span></button></div></div></div>
+<div id="portfolioAllocation" class="allocation-strip"><div class="market-labels"><div class="market-label" style="flex:83.67527">港股<span>83.7%</span></div><div class="market-label" style="flex:16.32473">美股<span>16.3%</span></div></div><div class="bar" role="img" aria-label="各市场及标的占总持仓比例"><div class="market-segments" style="flex:83.67527"><i class="segment" role="button" tabindex="0" data-name="康方" aria-label="康方，港股，占总持仓33.53%" style="flex:838610.82;background:hsl(161 21% 47%)"></i><i class="segment" role="button" tabindex="0" data-name="亚盛" aria-label="亚盛，港股，占总持仓32.12%" style="flex:803176.56;background:hsl(161 21% 54%)"></i><i class="segment" role="button" tabindex="0" data-name="腾讯" aria-label="腾讯，港股，占总持仓6.17%" style="flex:154318.77;background:hsl(161 21% 61%)"></i><i class="segment" role="button" tabindex="0" data-name="海螺" aria-label="海螺，港股，占总持仓5.98%" style="flex:149440.14;background:hsl(161 21% 68%)"></i><i class="segment" role="button" tabindex="0" data-name="赣锋" aria-label="赣锋，港股，占总持仓5.88%" style="flex:146993.98;background:hsl(161 21% 75%)"></i></div><div class="market-segments" style="flex:16.32473"><i class="segment" role="button" tabindex="0" data-name="拼多多" aria-label="拼多多，美股，占总持仓5.75%" style="flex:143803.43;background:hsl(205 12% 36%)"></i><i class="segment" role="button" tabindex="0" data-name="SMMT" aria-label="SMMT，美股，占总持仓5.50%" style="flex:137637.9;background:hsl(205 12% 44%)"></i><i class="segment" role="button" tabindex="0" data-name="新氧" aria-label="新氧，美股，占总持仓5.07%" style="flex:126805.29;background:hsl(205 12% 52%)"></i></div></div><div class="legend"><div class="market-list"><div class="market-list-head">港股</div><button class="entry" type="button" data-name="康方" aria-pressed="false" aria-label="康方，港股，占总持仓33.53%"><i class="swatch" style="background:hsl(161 21% 47%)"></i><span class="name">康方</span><span class="pct">33.5%</span></button><button class="entry" type="button" data-name="亚盛" aria-pressed="false" aria-label="亚盛，港股，占总持仓32.12%"><i class="swatch" style="background:hsl(161 21% 54%)"></i><span class="name">亚盛</span><span class="pct">32.1%</span></button><button class="entry" type="button" data-name="腾讯" aria-pressed="false" aria-label="腾讯，港股，占总持仓6.17%"><i class="swatch" style="background:hsl(161 21% 61%)"></i><span class="name">腾讯</span><span class="pct">6.2%</span></button><button class="entry" type="button" data-name="海螺" aria-pressed="false" aria-label="海螺，港股，占总持仓5.98%"><i class="swatch" style="background:hsl(161 21% 68%)"></i><span class="name">海螺</span><span class="pct">6.0%</span></button><button class="entry" type="button" data-name="赣锋" aria-pressed="false" aria-label="赣锋，港股，占总持仓5.88%"><i class="swatch" style="background:hsl(161 21% 75%)"></i><span class="name">赣锋</span><span class="pct">5.9%</span></button></div><div class="market-list"><div class="market-list-head">美股</div><button class="entry" type="button" data-name="拼多多" aria-pressed="false" aria-label="拼多多，美股，占总持仓5.75%"><i class="swatch" style="background:hsl(205 12% 36%)"></i><span class="name">拼多多</span><span class="pct">5.8%</span></button><button class="entry" type="button" data-name="SMMT" aria-pressed="false" aria-label="SMMT，美股，占总持仓5.50%"><i class="swatch" style="background:hsl(205 12% 44%)"></i><span class="name">SMMT</span><span class="pct">5.5%</span></button><button class="entry" type="button" data-name="新氧" aria-pressed="false" aria-label="新氧，美股，占总持仓5.07%"><i class="swatch" style="background:hsl(205 12% 52%)"></i><span class="name">新氧</span><span class="pct">5.1%</span></button></div></div></div>
 </div>
 
 <div class="section" id="section-ranking" data-section="ranking">
@@ -78,7 +79,7 @@
 <h2>持仓收益排行</h2>
 </div>
 
-<div class="chart-card" id="chartRanking"><div class="rank-row"><span>SMMT</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:42.250%;--end:92.250%"></i></div><span><span class="money-value">+5.57万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>赣锋</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:4.337%;--end:54.337%"></i></div><span><span class="money-value">+0.61万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>新氧</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:4.195%;--end:54.195%"></i></div><span><span class="money-value">+0.51万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>康方</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:3.606%;--end:53.606%"></i></div><span><span class="money-value">+2.90万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>拼多多</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:2.506%;--end:52.506%"></i></div><span><span class="money-value">+0.35万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>腾讯</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:0.174%;--end:50.174%"></i></div><span><span class="money-value">+0.03万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>海螺</span><div class="rank-plot"><i class="rank-line money-value down" style="--left:48.673%;--span:1.327%;--end:48.673%"></i></div><span><span class="money-value">-0.19万</span><span class="money-mask">—</span></span></div><div class="rank-row"><span>亚盛</span><div class="rank-plot"><i class="rank-line money-value down" style="--left:48.232%;--span:1.768%;--end:48.232%"></i></div><span><span class="money-value">-1.36万</span><span class="money-mask">—</span></span></div><div class="rank-row money-value rank-axis"><span></span><div><span>-1.2万</span><span>0</span><span>1.2万</span><span>每1%仓位盈亏（万元）</span></div><span></span></div></div>
+<div class="chart-card" id="chartRanking"><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="SMMT"><span>SMMT</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:42.250%;--end:92.250%"></i></div><span><span class="money-value">+5.57万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="赣锋"><span>赣锋</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:4.337%;--end:54.337%"></i></div><span><span class="money-value">+0.61万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="新氧"><span>新氧</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:4.195%;--end:54.195%"></i></div><span><span class="money-value">+0.51万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="康方"><span>康方</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:3.606%;--end:53.606%"></i></div><span><span class="money-value">+2.90万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="拼多多"><span>拼多多</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:2.506%;--end:52.506%"></i></div><span><span class="money-value">+0.35万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="腾讯"><span>腾讯</span><div class="rank-plot"><i class="rank-line money-value up" style="--left:50.000%;--span:0.174%;--end:50.174%"></i></div><span><span class="money-value">+0.03万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="海螺"><span>海螺</span><div class="rank-plot"><i class="rank-line money-value down" style="--left:48.673%;--span:1.327%;--end:48.673%"></i></div><span><span class="money-value">-0.19万</span><span class="money-mask">—</span></span></div><div class="rank-row" role="button" tabindex="0" aria-pressed="false" data-ticker="亚盛"><span>亚盛</span><div class="rank-plot"><i class="rank-line money-value down" style="--left:48.232%;--span:1.768%;--end:48.232%"></i></div><span><span class="money-value">-1.36万</span><span class="money-mask">—</span></span></div><div class="rank-row money-value rank-axis"><span></span><div><span>-1.2万</span><span>0</span><span>1.2万</span><span>每1%仓位盈亏（万元）</span></div><span></span></div></div>
 </div>
 
 <div class="section" id="section-calendar" data-section="calendar">
@@ -129,7 +130,7 @@
 </tr>
 </thead>
 
-<tbody id="holdingsBody"><tr><td>HK</td><td class="name">康方</td><td><span class="money-value">78.829</span><span class="money-mask">—</span></td><td><span class="money-value">81.65</span><span class="money-mask">—</span></td><td><span class="money-value">12,000</span><span class="money-mask">—</span></td><td><span class="money-value">81万</span><span class="money-mask">—</span></td><td><span class="money-value">83.9万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">2.9万</span><span class="money-mask">—</span></td><td class="up">+3.58%</td><td>33.5%</td></tr><tr><td>HK</td><td class="name">亚盛</td><td><span class="money-value">31.81</span><span class="money-mask">—</span></td><td><span class="money-value">31.28</span><span class="money-mask">—</span></td><td><span class="money-value">30,000</span><span class="money-mask">—</span></td><td><span class="money-value">81.7万</span><span class="money-mask">—</span></td><td><span class="money-value">80.3万</span><span class="money-mask">—</span></td><td class="down"><span class="money-value">-1.4万</span><span class="money-mask">—</span></td><td class="down">-1.67%</td><td>32.1%</td></tr><tr><td>HK</td><td class="name">腾讯</td><td><span class="money-value">360</span><span class="money-mask">—</span></td><td><span class="money-value">360.6</span><span class="money-mask">—</span></td><td><span class="money-value">500</span><span class="money-mask">—</span></td><td><span class="money-value">15.4万</span><span class="money-mask">—</span></td><td><span class="money-value">15.4万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">257</span><span class="money-mask">—</span></td><td class="up">+0.17%</td><td>6.2%</td></tr><tr><td>HK</td><td class="name">海螺</td><td><span class="money-value">17.682</span><span class="money-mask">—</span></td><td><span class="money-value">17.46</span><span class="money-mask">—</span></td><td><span class="money-value">10,000</span><span class="money-mask">—</span></td><td><span class="money-value">15.1万</span><span class="money-mask">—</span></td><td><span class="money-value">14.9万</span><span class="money-mask">—</span></td><td class="down"><span class="money-value">-1,900</span><span class="money-mask">—</span></td><td class="down">-1.26%</td><td>6.0%</td></tr><tr><td>HK</td><td class="name">赣锋</td><td><span class="money-value">19.14</span><span class="money-mask">—</span></td><td><span class="money-value">19.97</span><span class="money-mask">—</span></td><td><span class="money-value">8,600</span><span class="money-mask">—</span></td><td><span class="money-value">14.1万</span><span class="money-mask">—</span></td><td><span class="money-value">14.7万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">6,109</span><span class="money-mask">—</span></td><td class="up">+4.34%</td><td>5.9%</td></tr><tr><td>US</td><td class="name">拼多多</td><td><span class="money-value">87.185</span><span class="money-mask">—</span></td><td><span class="money-value">89.33</span><span class="money-mask">—</span></td><td><span class="money-value">240</span><span class="money-mask">—</span></td><td><span class="money-value">14万</span><span class="money-mask">—</span></td><td><span class="money-value">14.4万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">3,453</span><span class="money-mask">—</span></td><td class="up">+2.46%</td><td>5.8%</td></tr><tr><td>US</td><td class="name">SMMT</td><td><span class="money-value">13.57</span><span class="money-mask">—</span></td><td><span class="money-value">22.8</span><span class="money-mask">—</span></td><td><span class="money-value">900</span><span class="money-mask">—</span></td><td><span class="money-value">8.2万</span><span class="money-mask">—</span></td><td><span class="money-value">13.8万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">5.6万</span><span class="money-mask">—</span></td><td class="up">+68.02%</td><td>5.5%</td></tr><tr><td>US</td><td class="name">新氧</td><td><span class="money-value">1.91</span><span class="money-mask">—</span></td><td><span class="money-value">1.99</span><span class="money-mask">—</span></td><td><span class="money-value">9,500</span><span class="money-mask">—</span></td><td><span class="money-value">12.2万</span><span class="money-mask">—</span></td><td><span class="money-value">12.7万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">5,097</span><span class="money-mask">—</span></td><td class="up">+4.19%</td><td>5.1%</td></tr><tr class="summary-row"><td>—</td><td class="name">现金</td><td>—</td><td>—</td><td>—</td><td><span class="money-value">4,000</span><span class="money-mask">—</span></td><td><span class="money-value">4,000</span><span class="money-mask">—</span></td><td>—</td><td>—</td><td>0.2%</td></tr></tbody>
+<tbody id="holdingsBody"><tr data-ticker="康方"><td>HK</td><td class="name">康方</td><td><span class="money-value">78.829</span><span class="money-mask">—</span></td><td><span class="money-value">81.65</span><span class="money-mask">—</span></td><td><span class="money-value">12,000</span><span class="money-mask">—</span></td><td><span class="money-value">81万</span><span class="money-mask">—</span></td><td><span class="money-value">83.9万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">2.9万</span><span class="money-mask">—</span></td><td class="up">+3.58%</td><td>33.5%</td></tr><tr data-ticker="亚盛"><td>HK</td><td class="name">亚盛</td><td><span class="money-value">31.81</span><span class="money-mask">—</span></td><td><span class="money-value">31.28</span><span class="money-mask">—</span></td><td><span class="money-value">30,000</span><span class="money-mask">—</span></td><td><span class="money-value">81.7万</span><span class="money-mask">—</span></td><td><span class="money-value">80.3万</span><span class="money-mask">—</span></td><td class="down"><span class="money-value">-1.4万</span><span class="money-mask">—</span></td><td class="down">-1.67%</td><td>32.1%</td></tr><tr data-ticker="腾讯"><td>HK</td><td class="name">腾讯</td><td><span class="money-value">360</span><span class="money-mask">—</span></td><td><span class="money-value">360.6</span><span class="money-mask">—</span></td><td><span class="money-value">500</span><span class="money-mask">—</span></td><td><span class="money-value">15.4万</span><span class="money-mask">—</span></td><td><span class="money-value">15.4万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">257</span><span class="money-mask">—</span></td><td class="up">+0.17%</td><td>6.2%</td></tr><tr data-ticker="海螺"><td>HK</td><td class="name">海螺</td><td><span class="money-value">17.682</span><span class="money-mask">—</span></td><td><span class="money-value">17.46</span><span class="money-mask">—</span></td><td><span class="money-value">10,000</span><span class="money-mask">—</span></td><td><span class="money-value">15.1万</span><span class="money-mask">—</span></td><td><span class="money-value">14.9万</span><span class="money-mask">—</span></td><td class="down"><span class="money-value">-1,900</span><span class="money-mask">—</span></td><td class="down">-1.26%</td><td>6.0%</td></tr><tr data-ticker="赣锋"><td>HK</td><td class="name">赣锋</td><td><span class="money-value">19.14</span><span class="money-mask">—</span></td><td><span class="money-value">19.97</span><span class="money-mask">—</span></td><td><span class="money-value">8,600</span><span class="money-mask">—</span></td><td><span class="money-value">14.1万</span><span class="money-mask">—</span></td><td><span class="money-value">14.7万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">6,109</span><span class="money-mask">—</span></td><td class="up">+4.34%</td><td>5.9%</td></tr><tr data-ticker="拼多多"><td>US</td><td class="name">拼多多</td><td><span class="money-value">87.185</span><span class="money-mask">—</span></td><td><span class="money-value">89.33</span><span class="money-mask">—</span></td><td><span class="money-value">240</span><span class="money-mask">—</span></td><td><span class="money-value">14万</span><span class="money-mask">—</span></td><td><span class="money-value">14.4万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">3,453</span><span class="money-mask">—</span></td><td class="up">+2.46%</td><td>5.8%</td></tr><tr data-ticker="SMMT"><td>US</td><td class="name">SMMT</td><td><span class="money-value">13.57</span><span class="money-mask">—</span></td><td><span class="money-value">22.8</span><span class="money-mask">—</span></td><td><span class="money-value">900</span><span class="money-mask">—</span></td><td><span class="money-value">8.2万</span><span class="money-mask">—</span></td><td><span class="money-value">13.8万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">5.6万</span><span class="money-mask">—</span></td><td class="up">+68.02%</td><td>5.5%</td></tr><tr data-ticker="新氧"><td>US</td><td class="name">新氧</td><td><span class="money-value">1.91</span><span class="money-mask">—</span></td><td><span class="money-value">1.99</span><span class="money-mask">—</span></td><td><span class="money-value">9,500</span><span class="money-mask">—</span></td><td><span class="money-value">12.2万</span><span class="money-mask">—</span></td><td><span class="money-value">12.7万</span><span class="money-mask">—</span></td><td class="up"><span class="money-value">5,097</span><span class="money-mask">—</span></td><td class="up">+4.19%</td><td>5.1%</td></tr><tr class="summary-row"><td>—</td><td class="name">现金</td><td>—</td><td>—</td><td>—</td><td><span class="money-value">4,000</span><span class="money-mask">—</span></td><td><span class="money-value">4,000</span><span class="money-mask">—</span></td><td>—</td><td>—</td><td>0.2%</td></tr></tbody>
 </table>
 </div>
 </div>
@@ -150,14 +151,14 @@
 <span style="left:75.0000%">2026</span>
 <span style="left:100.0000%">2027</span>
 </div><div class="ht-lanes">
-<button type="button" class="ht-row ht-profit" data-holding="0" aria-pressed="true" aria-label="美团 2023-02-17 → 2024-06-14 1.32年｜利润5.1万｜年化28%" style="--ht-start:3.2192%;--ht-span:33.0513%"><span class="ht-name">美团</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">1.32年<span class="money-value"> / 5.1万</span> / 28%</span></span></button>
-<button type="button" class="ht-row ht-profit" data-holding="1" aria-pressed="false" aria-label="牧原股份 2023-05-05 → 2024-10-10 1.43年｜利润1.5万｜年化3%" style="--ht-start:8.4932%;--ht-span:35.8375%"><span class="ht-name">牧原股份</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">1.43年<span class="money-value"> / 1.5万</span> / 3%</span></span></button>
-<button type="button" class="ht-row ht-profit" data-holding="2" aria-pressed="false" aria-label="药明生物 2024-06-12 → 2025-04-08 0.82年｜利润8.6万｜年化104%" style="--ht-start:36.1339%;--ht-span:20.5100%"><span class="ht-name">药明生物</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">0.82年<span class="money-value"> / 8.6万</span> / 104%</span></span></button>
-<button type="button" class="ht-row ht-profit" data-holding="3" aria-pressed="false" aria-label="中矿资源 2024-04-25 → 2026-05-08 2.03年｜利润112.1万｜年化54%" style="--ht-start:32.8552%;--ht-span:50.8434%"><span class="ht-name">中矿资源</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">2.03年<span class="money-value"> / 112.1万</span> / 54%</span></span></button>
-<button type="button" class="ht-row ht-profit" data-holding="4" aria-pressed="false" aria-label="天齐锂业 2026-03-12 → 2026-05-18 0.18年｜利润22.2万｜年化131%" style="--ht-start:79.7945%;--ht-span:4.5890%"><span class="ht-name">天齐锂业</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">0.18年<span class="money-value"> / 22.2万</span> / 131%</span></span></button>
-<button type="button" class="ht-row ht-loss" data-holding="5" aria-pressed="false" aria-label="传奇生物 2025-06-04 → 2026-12-16 1.53年｜利润-0.6万｜年化-2%" style="--ht-start:60.5479%;--ht-span:38.3562%"><span class="ht-name">传奇生物</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">1.53年<span class="money-value"> / -0.6万</span> / -2%</span></span></button>
-<button type="button" class="ht-row ht-neutral" data-holding="6" aria-pressed="false" aria-label="康方生物 2026-06-01 → 2026-12-23 未清仓｜～" style="--ht-start:85.3425%;--ht-span:14.0411%"><span class="ht-name">康方生物</span><span class="ht-track"><i class="ht-line ht-open"></i><span class="ht-annual">0.56年 / 未清仓 / ～</span></span></button>
-<button type="button" class="ht-row ht-neutral" data-holding="7" aria-pressed="false" aria-label="亚盛医药 2026-06-15 → 2026-12-23 未清仓｜～" style="--ht-start:86.3014%;--ht-span:13.0822%"><span class="ht-name">亚盛医药</span><span class="ht-track"><i class="ht-line ht-open"></i><span class="ht-annual">0.52年 / 未清仓 / ～</span></span></button>
+<button type="button" class="ht-row ht-profit" data-holding="0" aria-pressed="true" aria-label="美团 2023-02-17 → 2024-06-14 1.32年｜年化28%" data-aria-public="美团 2023-02-17 → 2024-06-14 1.32年｜年化28%" data-aria-private="美团 2023-02-17 → 2024-06-14 1.32年｜利润5.1万｜年化28%" style="--ht-start:3.2192%;--ht-span:33.0513%"><span class="ht-name">美团</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">1.32年<span class="money-value"> / 5.1万</span> / 28%</span></span></button>
+<button type="button" class="ht-row ht-profit" data-holding="1" aria-pressed="false" aria-label="牧原股份 2023-05-05 → 2024-10-10 1.43年｜年化3%" data-aria-public="牧原股份 2023-05-05 → 2024-10-10 1.43年｜年化3%" data-aria-private="牧原股份 2023-05-05 → 2024-10-10 1.43年｜利润1.5万｜年化3%" style="--ht-start:8.4932%;--ht-span:35.8375%"><span class="ht-name">牧原股份</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">1.43年<span class="money-value"> / 1.5万</span> / 3%</span></span></button>
+<button type="button" class="ht-row ht-profit" data-holding="2" aria-pressed="false" aria-label="药明生物 2024-06-12 → 2025-04-08 0.82年｜年化104%" data-aria-public="药明生物 2024-06-12 → 2025-04-08 0.82年｜年化104%" data-aria-private="药明生物 2024-06-12 → 2025-04-08 0.82年｜利润8.6万｜年化104%" style="--ht-start:36.1339%;--ht-span:20.5100%"><span class="ht-name">药明生物</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">0.82年<span class="money-value"> / 8.6万</span> / 104%</span></span></button>
+<button type="button" class="ht-row ht-profit" data-holding="3" aria-pressed="false" aria-label="中矿资源 2024-04-25 → 2026-05-08 2.03年｜年化54%" data-aria-public="中矿资源 2024-04-25 → 2026-05-08 2.03年｜年化54%" data-aria-private="中矿资源 2024-04-25 → 2026-05-08 2.03年｜利润112.1万｜年化54%" style="--ht-start:32.8552%;--ht-span:50.8434%"><span class="ht-name">中矿资源</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">2.03年<span class="money-value"> / 112.1万</span> / 54%</span></span></button>
+<button type="button" class="ht-row ht-profit" data-holding="4" aria-pressed="false" aria-label="天齐锂业 2026-03-12 → 2026-05-18 0.18年｜年化131%" data-aria-public="天齐锂业 2026-03-12 → 2026-05-18 0.18年｜年化131%" data-aria-private="天齐锂业 2026-03-12 → 2026-05-18 0.18年｜利润22.2万｜年化131%" style="--ht-start:79.7945%;--ht-span:4.5890%"><span class="ht-name">天齐锂业</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">0.18年<span class="money-value"> / 22.2万</span> / 131%</span></span></button>
+<button type="button" class="ht-row ht-loss" data-holding="5" aria-pressed="false" aria-label="传奇生物 2025-06-04 → 2026-12-16 1.53年｜年化-2%" data-aria-public="传奇生物 2025-06-04 → 2026-12-16 1.53年｜年化-2%" data-aria-private="传奇生物 2025-06-04 → 2026-12-16 1.53年｜利润-0.6万｜年化-2%" style="--ht-start:60.5479%;--ht-span:38.3562%"><span class="ht-name">传奇生物</span><span class="ht-track"><i class="ht-line "></i><span class="ht-annual">1.53年<span class="money-value"> / -0.6万</span> / -2%</span></span></button>
+<button type="button" class="ht-row ht-neutral" data-holding="6" aria-pressed="false" aria-label="康方生物 2026-06-01 → 2026-12-23 未清仓｜～" data-aria-public="康方生物 2026-06-01 → 2026-12-23 未清仓｜～" data-aria-private="康方生物 2026-06-01 → 2026-12-23 未清仓｜～" style="--ht-start:85.3425%;--ht-span:14.0411%"><span class="ht-name">康方生物</span><span class="ht-track"><i class="ht-line ht-open"></i><span class="ht-annual">0.56年 / 未清仓 / ～</span></span></button>
+<button type="button" class="ht-row ht-neutral" data-holding="7" aria-pressed="false" aria-label="亚盛医药 2026-06-15 → 2026-12-23 未清仓｜～" data-aria-public="亚盛医药 2026-06-15 → 2026-12-23 未清仓｜～" data-aria-private="亚盛医药 2026-06-15 → 2026-12-23 未清仓｜～" style="--ht-start:86.3014%;--ht-span:13.0822%"><span class="ht-name">亚盛医药</span><span class="ht-track"><i class="ht-line ht-open"></i><span class="ht-annual">0.52年 / 未清仓 / ～</span></span></button>
 </div></div></div><input class="ht-scrollbar" type="range" min="0" step="any" value="0" aria-label="时间线横向滚动" hidden><div class="ht-detail" aria-live="polite"></div>
 <dialog class="ht-picture-dialog" aria-label="买卖交易图"><form method="dialog"><button type="submit" aria-label="关闭买卖交易图" autofocus>×</button></form><img alt=""></dialog>
 </div>
@@ -181,8 +182,8 @@
 <th style="text-align:center">收益率</th><th style="text-align:center">沪深300</th><th style="text-align:center">纳斯达克</th>
 </tr>
 </thead>
-<tbody id="annualReturnsBody"><tr><td>2022</td><td>1.0058</td><td class="up">+0.58%</td><td class="down">-21.63%</td><td class="down">-33.10%</td></tr><tr><td>2023</td><td>1.0584</td><td class="up">+5.23%</td><td class="down">-11.38%</td><td class="up">+43.66%</td></tr><tr><td>2024</td><td>1.3124</td><td class="up">+24.00%</td><td class="up">+14.68%</td><td class="up">+28.64%</td></tr><tr><td>2025</td><td>3.4753</td><td class="up">+164.80%</td><td class="up">+17.66%</td><td class="up">+21.27%</td></tr><tr><td>2026 (YTD)</td><td>3.3856</td><td class="down">-2.58%</td><td class="down">-15.13%</td><td class="up">+6.47%</td></tr></tbody>
-<tfoot id="annualReturnsFoot"><tr><td>整体</td><td>3.3856</td><td class="up">+27.76%</td><td class="down">-4.50%</td><td class="up">+9.85%</td></tr></tfoot>
+<tbody id="annualReturnsBody"><tr><td>2022</td><td>1.0058</td><td class="up">+0.58%</td><td class="down">-21.63%</td><td class="down">-33.10%</td></tr><tr><td>2023</td><td>1.0584</td><td class="up">+5.23%</td><td class="down">-11.38%</td><td class="up">+43.66%</td></tr><tr><td>2024</td><td>1.3124</td><td class="up">+24.00%</td><td class="up">+14.68%</td><td class="up">+28.64%</td></tr><tr><td>2025</td><td>3.4753</td><td class="up">+164.80%</td><td class="up">+17.66%</td><td class="up">+21.27%</td></tr><tr><td>2026 (YTD)</td><td>3.3856</td><td class="down">-2.58%</td><td class="">—</td><td class="">—</td></tr></tbody>
+<tfoot id="annualReturnsFoot"><tr><td>整体</td><td>3.3856</td><td class="up">+27.76%</td><td class="down">-1.30%</td><td class="up">+8.48%</td></tr></tfoot>
 </table>
 </div>
 </div>
@@ -190,7 +191,7 @@
 
 </div>
 <script>
-const rawData = {"columns":{"d":["2026-01-01","2026-03-10","2026-03-26","2026-03-30","2026-05-06","2026-05-08","2026-05-20","2026-06-02","2026-06-05","2026-07-01","2026-07-03","2026-07-27","2026-07-28","2026-07-29","2026-07-30","2026-07-31","2026-08-03","2026-08-04","2026-08-05","2026-08-06","2026-08-07","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23"],"a":[2512000.0,2574000.0,2312000.0,2234000.0,3421500.0,2766000.0,2293000.0,1730000.0,1766000.0,2147000.0,2263000.0,2280000.0,2259000.0,2271134.35,2280330.3799999994,2276602.81,2252631.4800000004,2249022.0,2262824.3000000003,2267850.0100000002,2339024.3499999996,2358779.8800000004,2361522.2100000004,2370065.4,2365965.6299999994,2289480.51,2238448.49,2261247.73,2256298.0300000003,2300270.92,2222678.68,2216698.83,2212963.5199999996,2269670.79,2381216.77,2313213.0500000003,2235109.04,2177780.16,2182824.1399999997,2276547.85,2417574.380000001,2361130.4400000004,2376659.5800000005,2359939.39,2343938.99,2285650.5099999993,2344291.7299999995,2334624.98,2208487.23,2209392.03,2199287.56,2311376.92,2267817.41,2274663.8400000003,2212999.86,2192393.12,2187364.9499999997,2332449.02,2379999.5100000002,2391057.6300000004,2337111.7199999997,2310390.92,2397697.39,2351070.01,2321631.33,2348076.5599999996,2347267.82,2314029.89,2209793.0799999996,2154679.0599999996,2200043.2600000002,2200043.2600000002,2214354.9200000004,2245405.99,2110414.03,2161234.61,2141305.05,2070236.0,2129474.3699999996,2126189.9499999997,2097398.31,2067673.4,2033290.01,2152466.5600000005,2275362.87,2229858.43,2277471.8800000004,2287720.1,2257437.0900000003,2240593.0300000003,2111918.92,1866513.59,1789728.52,1725160.7900000003,1734874.0499999998,1641094.9200000002,1667713.32,1653316.67,1644051.4599999997,1580202.55,1698622.7599999998,1819254.5499999998,2271571.85,2369493.1,2495718.57,2485554.15,2550845.9299999997,2586297.9799999995,2559033.51,2575510.42,2544845.85,2533900.8600000003,2463037.55,2474893.49,2385788.5999999996,2558965.41,2537247.7399999998,2481699.2500000005,2500786.89],"p":[0.0,-5.5,-33.2,-13.1,84.08,26.1,-34.1,-30.6,-23.2,-41.5,-32.5,-30.8,-32.1,-32.1,-31.77,-32.14,-34.54,-34.9,-33.52,-33.01,-25.9,-24.22,-23.95,-23.09,-23.5,-31.15,-36.26,-35.68,-36.17,-31.77,-36.73,-37.33,-37.7,-32.03,-20.88,-27.68,-35.49,-41.22,-40.72,-31.35,-18.34,-23.99,-22.43,-24.11,-28.38,-34.2,-28.07,-29.04,-38.85,-38.76,-39.77,-28.56,-32.92,-32.23,-38.4,-40.46,-40.96,-26.46,-21.7,-20.59,-25.99,-28.66,-19.93,-24.59,-27.54,-24.89,-24.97,-28.3,-38.72,-44.23,-39.2,-39.2,-37.76,-34.02,-47.52,-42.44,-44.43,-51.54,-45.61,-45.94,-48.82,-52.99,-56.97,-45.85,-33.26,-38.01,-33.25,-30.36,-33.39,-35.07,-49.11,-73.65,-81.33,-88.08,-86.81,-96.19,-93.53,-94.97,-95.89,-98.18,-86.34,-74.27,-29.04,-19.25,11.87,4.96,6.88,10.43,0.1,-0.75,-3.12,-3.31,-10.4,-9.21,-7.52,-0.8,-2.98,-8.53,-6.62],"r":[0,-2.14,-12.92,-5.08,32.6,10.42,-13.21,-11.85,-9.01,-16.08,-12.59,-11.96,-12.45,-12.45,-12.31,-12.46,-13.39,-13.53,-12.99,-12.8,-10.04,-9.38,-9.27,-8.94,-9.1,-12.06,-14.04,-13.81,-14.0,-12.3,-14.22,-14.45,-14.6,-12.4,-8.08,-10.72,-13.74,-15.96,-15.76,-12.14,-7.1,-9.29,-8.69,-9.33,-10.99,-13.24,-10.87,-11.24,-15.04,-15.01,-15.4,-11.06,-12.74,-12.48,-14.87,-15.66,-15.86,-10.24,-8.4,-7.97,-10.06,-11.1,-7.72,-9.52,-10.66,-9.64,-9.67,-10.96,-14.99,-17.12,-15.17,-15.17,-14.62,-13.17,-18.4,-16.43,-17.2,-19.95,-17.66,-17.79,-18.9,-20.42,-21.95,-17.62,-12.78,-14.6,-12.77,-11.66,-12.83,-13.47,-18.87,-28.29,-31.24,-33.84,-33.35,-36.95,-35.93,-36.48,-36.84,-37.72,-33.17,-28.53,-11.34,-7.51,4.63,1.93,2.69,4.07,0.04,-0.29,-1.21,-1.29,-4.04,-3.58,-2.93,-0.31,-1.16,-3.32,-2.58],"w":[100,100,100,88.5,100,100,65.2,70.8,75,99,100.3,99.8,98.9,100.0,100.8,100.8,100.81,100.81,100.8,100.8,100.78,100.77,100.77,100.77,100.77,100.79,100.81,101.57,101.58,101.55,100.32,100.32,100.32,100.31,100.29,100.3,100.31,100.32,100.32,100.31,100.75,100.77,100.76,100.77,101.94,101.99,101.82,101.83,100.64,100.64,100.64,100.61,100.62,100.62,100.64,100.64,100.64,100.6,100.59,100.59,100.6,100.61,100.59,100.6,100.61,100.6,100.6,100.61,100.64,100.65,100.41,100.41,100.41,100.12,100.12,100.12,100.12,100.13,100.12,100.12,100.12,100.13,100.4,100.37,100.22,100.31,100.31,99.49,99.48,99.48,100.0,100.0,100.0,100.17,100.0,100.0,100.0,100.0,100.0,97.47,97.64,97.8,100.0,100.0,93.1,95.18,96.96,97.0,99.84,99.84,99.84,99.84,99.84,99.84,95.59,99.84,99.84,99.84,99.84],"o":[2505000.0,2575000.0,2299000.0,2524000.0,3421500.0,2746000.0,2314000.0,2349000.0,2348000.0,2165000.0,2255000.0,2272000.0,2259000.0,2259000.0,2262330.38,2258602.81,2234631.48,2231022.0,2244824.3,2249850.01,2321024.35,2340779.88,2343522.21,2352065.4,2347965.63,2271480.51,2220448.49,2226247.73,2221298.03,2265270.92,2215678.68,2209698.83,2205963.52,2262670.79,2374216.77,2306213.05,2228109.04,2170780.16,2175824.14,2269547.85,2399574.38,2343130.44,2358659.58,2341939.39,2299238.99,2240950.51,2302291.73,2292624.98,2194487.23,2195392.03,2185287.56,2297376.92,2253817.41,2260663.84,2198999.86,2178393.12,2173364.95,2318449.02,2365999.51,2377057.63,2323111.72,2296390.92,2383697.39,2337070.01,2307631.33,2334076.56,2333267.82,2300029.89,2195793.08,2140679.06,2191043.26,2191043.26,2205354.92,2242805.99,2107814.03,2158634.61,2138705.05,2067636.0,2126874.37,2123589.95,2094798.31,2065073.4,2025290.01,2144466.56,2270362.87,2222858.43,2270471.88,2299420.1,2269137.09,2252293.03,2111918.92,1866513.59,1789728.52,1722160.79,1734874.05,1641094.92,1667713.32,1653316.67,1644051.46,1621202.55,1739622.76,1860254.55,2271571.85,2369493.1,2680718.57,2611554.15,2630845.93,2666297.98,2563033.51,2579510.42,2548845.85,2537900.86,2467037.55,2478893.49,2495788.6,2562965.41,2541247.74,2485699.25,2504786.89],"total_pnl":-66213.11},"first":0,"last":118,"features":{"timeline":"portfolio-timeline-8ec7f24621658456.js","calendar":"portfolio-calendar-1f3159bcc1c1ba8a.js","export":"portfolio-export-a584f244220fdedf.js"}};
+const rawData = {"columns":{"d":["2026-01-01","2026-03-10","2026-03-26","2026-03-30","2026-05-06","2026-05-08","2026-05-20","2026-06-02","2026-06-05","2026-07-01","2026-07-03","2026-07-27","2026-07-28","2026-07-29","2026-07-30","2026-07-31","2026-08-03","2026-08-04","2026-08-05","2026-08-06","2026-08-07","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23"],"a":[2512000.0,2574000.0,2312000.0,2234000.0,3421500.0,2766000.0,2293000.0,1730000.0,1766000.0,2147000.0,2263000.0,2280000.0,2259000.0,2271134.35,2280330.3799999994,2276602.81,2252631.4800000004,2249022.0,2262824.3000000003,2267850.0100000002,2339024.3499999996,2358779.8800000004,2361522.2100000004,2370065.4,2365965.6299999994,2289480.51,2238448.49,2261247.73,2256298.0300000003,2300270.92,2222678.68,2216698.83,2212963.5199999996,2269670.79,2381216.77,2313213.0500000003,2235109.04,2177780.16,2182824.1399999997,2276547.85,2417574.380000001,2361130.4400000004,2376659.5800000005,2359939.39,2343938.99,2285650.5099999993,2344291.7299999995,2334624.98,2208487.23,2209392.03,2199287.56,2311376.92,2267817.41,2274663.8400000003,2212999.86,2192393.12,2187364.9499999997,2332449.02,2379999.5100000002,2391057.6300000004,2337111.7199999997,2310390.92,2397697.39,2351070.01,2321631.33,2348076.5599999996,2347267.82,2314029.89,2209793.0799999996,2154679.0599999996,2200043.2600000002,2200043.2600000002,2214354.9200000004,2245405.99,2110414.03,2161234.61,2141305.05,2070236.0,2129474.3699999996,2126189.9499999997,2097398.31,2067673.4,2033290.01,2152466.5600000005,2275362.87,2229858.43,2277471.8800000004,2287720.1,2257437.0900000003,2240593.0300000003,2111918.92,1866513.59,1789728.52,1725160.7900000003,1734874.0499999998,1641094.9200000002,1667713.32,1653316.67,1644051.4599999997,1580202.55,1698622.7599999998,1819254.5499999998,2271571.85,2369493.1,2495718.57,2485554.15,2550845.9299999997,2586297.9799999995,2559033.51,2575510.42,2544845.85,2533900.8600000003,2463037.55,2474893.49,2385788.5999999996,2558965.41,2537247.7399999998,2481699.2500000005,2500786.89],"p":[0.0,-5.5,-33.2,-13.1,84.08,26.1,-34.1,-30.6,-23.2,-41.5,-32.5,-30.8,-32.1,-32.1,-31.77,-32.14,-34.54,-34.9,-33.52,-33.01,-25.9,-24.22,-23.95,-23.09,-23.5,-31.15,-36.26,-35.68,-36.17,-31.77,-36.73,-37.33,-37.7,-32.03,-20.88,-27.68,-35.49,-41.22,-40.72,-31.35,-18.34,-23.99,-22.43,-24.11,-28.38,-34.2,-28.07,-29.04,-38.85,-38.76,-39.77,-28.56,-32.92,-32.23,-38.4,-40.46,-40.96,-26.46,-21.7,-20.59,-25.99,-28.66,-19.93,-24.59,-27.54,-24.89,-24.97,-28.3,-38.72,-44.23,-39.2,-39.2,-37.76,-34.02,-47.52,-42.44,-44.43,-51.54,-45.61,-45.94,-48.82,-52.99,-56.97,-45.85,-33.26,-38.01,-33.25,-30.36,-33.39,-35.07,-49.11,-73.65,-81.33,-88.08,-86.81,-96.19,-93.53,-94.97,-95.89,-98.18,-86.34,-74.27,-29.04,-19.25,11.87,4.96,6.88,10.43,0.1,-0.75,-3.12,-3.31,-10.4,-9.21,-7.52,-0.8,-2.98,-8.53,-6.62],"r":[0,-2.14,-12.92,-5.08,32.6,10.42,-13.21,-11.85,-9.01,-16.08,-12.59,-11.96,-12.45,-12.45,-12.31,-12.46,-13.39,-13.53,-12.99,-12.8,-10.04,-9.38,-9.27,-8.94,-9.1,-12.06,-14.04,-13.81,-14.0,-12.3,-14.22,-14.45,-14.6,-12.4,-8.08,-10.72,-13.74,-15.96,-15.76,-12.14,-7.1,-9.29,-8.69,-9.33,-10.99,-13.24,-10.87,-11.24,-15.04,-15.01,-15.4,-11.06,-12.74,-12.48,-14.87,-15.66,-15.86,-10.24,-8.4,-7.97,-10.06,-11.1,-7.72,-9.52,-10.66,-9.64,-9.67,-10.96,-14.99,-17.12,-15.17,-15.17,-14.62,-13.17,-18.4,-16.43,-17.2,-19.95,-17.66,-17.79,-18.9,-20.42,-21.95,-17.62,-12.78,-14.6,-12.77,-11.66,-12.83,-13.47,-18.87,-28.29,-31.24,-33.84,-33.35,-36.95,-35.93,-36.48,-36.84,-37.72,-33.17,-28.53,-11.34,-7.51,4.63,1.93,2.69,4.07,0.04,-0.29,-1.21,-1.29,-4.04,-3.58,-2.93,-0.31,-1.16,-3.32,-2.58],"w":[100,100,100,88.5,100,100,65.2,70.8,75,99,100.3,99.8,98.9,100.0,100.8,100.8,100.81,100.81,100.8,100.8,100.78,100.77,100.77,100.77,100.77,100.79,100.81,101.57,101.58,101.55,100.32,100.32,100.32,100.31,100.29,100.3,100.31,100.32,100.32,100.31,100.75,100.77,100.76,100.77,101.94,101.99,101.82,101.83,100.64,100.64,100.64,100.61,100.62,100.62,100.64,100.64,100.64,100.6,100.59,100.59,100.6,100.61,100.59,100.6,100.61,100.6,100.6,100.61,100.64,100.65,100.41,100.41,100.41,100.12,100.12,100.12,100.12,100.13,100.12,100.12,100.12,100.13,100.4,100.37,100.22,100.31,100.31,99.49,99.48,99.48,100.0,100.0,100.0,100.17,100.0,100.0,100.0,100.0,100.0,97.47,97.64,97.8,100.0,100.0,93.1,95.18,96.96,97.0,99.84,99.84,99.84,99.84,99.84,99.84,95.59,99.84,99.84,99.84,99.84],"o":[2505000.0,2575000.0,2299000.0,2524000.0,3421500.0,2746000.0,2314000.0,2349000.0,2348000.0,2165000.0,2255000.0,2272000.0,2259000.0,2259000.0,2262330.38,2258602.81,2234631.48,2231022.0,2244824.3,2249850.01,2321024.35,2340779.88,2343522.21,2352065.4,2347965.63,2271480.51,2220448.49,2226247.73,2221298.03,2265270.92,2215678.68,2209698.83,2205963.52,2262670.79,2374216.77,2306213.05,2228109.04,2170780.16,2175824.14,2269547.85,2399574.38,2343130.44,2358659.58,2341939.39,2299238.99,2240950.51,2302291.73,2292624.98,2194487.23,2195392.03,2185287.56,2297376.92,2253817.41,2260663.84,2198999.86,2178393.12,2173364.95,2318449.02,2365999.51,2377057.63,2323111.72,2296390.92,2383697.39,2337070.01,2307631.33,2334076.56,2333267.82,2300029.89,2195793.08,2140679.06,2191043.26,2191043.26,2205354.92,2242805.99,2107814.03,2158634.61,2138705.05,2067636.0,2126874.37,2123589.95,2094798.31,2065073.4,2025290.01,2144466.56,2270362.87,2222858.43,2270471.88,2299420.1,2269137.09,2252293.03,2111918.92,1866513.59,1789728.52,1722160.79,1734874.05,1641094.92,1667713.32,1653316.67,1644051.46,1621202.55,1739622.76,1860254.55,2271571.85,2369493.1,2680718.57,2611554.15,2630845.93,2666297.98,2563033.51,2579510.42,2548845.85,2537900.86,2467037.55,2478893.49,2495788.6,2562965.41,2541247.74,2485699.25,2504786.89],"total_pnl":-66213.11},"first":0,"last":118,"features":{"timeline":"portfolio-timeline-c841699eb5ba26f2.js","calendar":"portfolio-calendar-d796d1e0a34a639c.js","export":"portfolio-export-f02a647cf16084c9.js"}};
 const pageConfig = {"section_download_buttons":false,"summary_series":{"asset":false,"pnl":false,"roi":true}};
 function portfolioAssetUrl(path) {
 const page = new URL(location.href);
@@ -376,61 +377,374 @@ function refreshVisibility() {
 lineCharts.forEach(chart => chart.refresh());
 if (updateCalendar) updateCalendar('money');
 }
-document.getElementById('portfolioAllocation')?.addEventListener('click', event => {
-const entry = event.target.closest('.entry');
-if (!entry) return;
-const root = event.currentTarget;
-const name = entry.getAttribute('aria-pressed') === 'true' ? null : entry.dataset.name;
-root.querySelectorAll('.segment').forEach(segment => {
-segment.classList.toggle('active', name === segment.dataset.name);
-segment.classList.toggle('dim', !!name && name !== segment.dataset.name);
+let selectedTicker = null;
+let hoveredTicker = null;
+function applyTickerLinkage() {
+const active = hoveredTicker || selectedTicker;
+const allocRoot = document.getElementById('portfolioAllocation');
+if (allocRoot) {
+allocRoot.querySelectorAll('.segment').forEach(segment => {
+const match = !!active && segment.dataset.name === active;
+segment.classList.toggle('active', match);
+segment.classList.toggle('dim', !!active && !match);
 });
-root.querySelectorAll('.entry').forEach(button =>
-button.setAttribute('aria-pressed', String(name === button.dataset.name)));
+allocRoot.querySelectorAll('.entry').forEach(button => {
+const match = !!active && button.dataset.name === active;
+button.setAttribute('aria-pressed', String(!!selectedTicker && button.dataset.name === selectedTicker));
+button.classList.toggle('dim', !!active && !match);
+});
+}
+const rankRoot = document.getElementById('chartRanking');
+if (rankRoot) {
+rankRoot.querySelectorAll('.rank-row[data-ticker]').forEach(row => {
+const match = !!active && row.dataset.ticker === active;
+row.dataset.selected = match ? 'true' : 'false';
+row.dataset.dim = active && !match ? 'true' : 'false';
+row.setAttribute('aria-pressed', String(!!selectedTicker && row.dataset.ticker === selectedTicker));
+});
+}
+const holdingsBody = document.getElementById('holdingsBody');
+if (holdingsBody) {
+holdingsBody.querySelectorAll('tr[data-ticker]').forEach(row => {
+const match = !!active && row.dataset.ticker === active;
+row.dataset.selected = match ? 'true' : 'false';
+row.dataset.dim = active && !match ? 'true' : 'false';
+});
+}
+const timeline = document.getElementById('holdingTimeline');
+if (timeline) {
+let anyMatch = false;
+timeline.querySelectorAll('.ht-row').forEach(row => {
+const rowName = row.querySelector('.ht-name')?.textContent?.trim() || '';
+const match = !!active && (rowName === active || rowName.startsWith(active) || active.startsWith(rowName));
+if (match) anyMatch = true;
+});
+timeline.querySelectorAll('.ht-row').forEach(row => {
+const rowName = row.querySelector('.ht-name')?.textContent?.trim() || '';
+const match = !!active && (rowName === active || rowName.startsWith(active) || active.startsWith(rowName));
+if (!anyMatch) delete row.dataset.linked;
+else row.dataset.linked = match ? 'true' : 'dim';
+});
+}
+}
+function toggleTicker(name) {
+if (!name) return;
+selectedTicker = selectedTicker === name ? null : name;
+applyTickerLinkage();
+}
+function setHoverTicker(name) {
+if (window.matchMedia?.('(hover: none)').matches) return;
+if (hoveredTicker === name) return;
+hoveredTicker = name || null;
+applyTickerLinkage();
+}
+document.getElementById('portfolioAllocation')?.addEventListener('click', event => {
+const target = event.target.closest('.entry, .segment');
+if (target?.dataset.name) toggleTicker(target.dataset.name);
+});
+document.getElementById('portfolioAllocation')?.addEventListener('keydown', event => {
+const segment = event.target.closest('.segment');
+if (!segment || (event.key !== 'Enter' && event.key !== ' ')) return;
+event.preventDefault();
+toggleTicker(segment.dataset.name);
+});
+document.getElementById('portfolioAllocation')?.addEventListener('pointerover', event => {
+const target = event.target.closest('.entry, .segment');
+if (target?.dataset.name) setHoverTicker(target.dataset.name);
+});
+document.getElementById('portfolioAllocation')?.addEventListener('pointerleave', () => setHoverTicker(null));
+document.getElementById('chartRanking')?.addEventListener('click', event => {
+const row = event.target.closest('.rank-row[data-ticker]');
+if (row) toggleTicker(row.dataset.ticker);
+});
+document.getElementById('chartRanking')?.addEventListener('keydown', event => {
+const row = event.target.closest('.rank-row[data-ticker]');
+if (!row || (event.key !== 'Enter' && event.key !== ' ')) return;
+event.preventDefault();
+toggleTicker(row.dataset.ticker);
+});
+document.getElementById('chartRanking')?.addEventListener('pointerover', event => {
+const row = event.target.closest('.rank-row[data-ticker]');
+if (row) setHoverTicker(row.dataset.ticker);
+});
+document.getElementById('chartRanking')?.addEventListener('pointerleave', () => setHoverTicker(null));
+document.getElementById('holdingsBody')?.addEventListener('click', event => {
+const row = event.target.closest('tr[data-ticker]');
+if (row) toggleTicker(row.dataset.ticker);
+});
+document.getElementById('holdingsBody')?.addEventListener('pointerover', event => {
+const row = event.target.closest('tr[data-ticker]');
+if (row) setHoverTicker(row.dataset.ticker);
+});
+document.getElementById('holdingsBody')?.addEventListener('pointerleave', () => setHoverTicker(null));
+document.addEventListener('keydown', event => {
+if (event.key === 'Escape' && (selectedTicker || hoveredTicker)) { selectedTicker = null; hoveredTicker = null; applyTickerLinkage(); }
 });
 
 const lineCharts = new Map();
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const dayNums = data.d.map(s => Date.parse(s + 'T00:00:00Z') / 86400000);
+let syncedHover = null;
+let activeRangePreset = 'all';
+const syncChartCursor = (sourceHost, index) => {
+syncedHover = index == null ? null : { sourceHost, index };
+lineCharts.forEach((entry, host) => {
+if (host !== sourceHost) entry.syncCursor?.(index);
+});
+};
+const syncChartWindow = (preset, sourceHost) => {
+activeRangePreset = preset;
+lineCharts.forEach(entry => {
+entry.applyPreset?.(preset, sourceHost);
+});
+};
+function parseRgbTriplet(cssColor) {
+const m = String(cssColor || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+if (!m) return [252, 251, 248];
+if (m[4] !== undefined && Number(m[4]) === 0) return [252, 251, 248];
+return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+function hexToRgb(hex) {
+const clean = String(hex || '').trim().replace('#', '');
+if (clean.length === 3) return [parseInt(clean[0]+clean[0],16), parseInt(clean[1]+clean[1],16), parseInt(clean[2]+clean[2],16)];
+if (clean.length !== 6) return [17, 17, 17];
+return [parseInt(clean.slice(0,2),16), parseInt(clean.slice(2,4),16), parseInt(clean.slice(4,6),16)];
+}
+function positionPill(group, pill, activeBtn) {
+if (!group || !pill || !activeBtn) return;
+const gRect = group.getBoundingClientRect();
+const bRect = activeBtn.getBoundingClientRect();
+if (!bRect.width) return;
+const dx = bRect.left - gRect.left - 2;
+const sx = bRect.width / 44;
+pill.style.transform = `translateX(${dx.toFixed(2)}px) scaleX(${sx.toFixed(4)})`;
+}
 function mountLineChart(host, lines, options) {
 const plot = host.querySelector('.line-plot');
 const reading = host.querySelector('.line-reading');
 const legend = host.querySelector('.line-legend');
-const canvas = document.createElement('canvas');
-const ctx = canvas.getContext('2d');
-if (!ctx) return;
-canvas.setAttribute('aria-hidden', 'true');
-plot.replaceChildren(canvas);
-let start, end, low, high, index, cursor, width, height, zoomWidth, scales;
-let shown = [];
-let drag = null;
-let touch = null;
-let timer;
-let frame;
-const dateLabel = date => date.slice(5).replace('-', '/');
+let rangesBar = options.ranges ? document.getElementById('chartRangesBar') : null;
+const baseCanvas = document.createElement('canvas');
+const overlayCanvas = document.createElement('canvas');
+baseCanvas.className = 'line-layer-base';
+overlayCanvas.className = 'line-layer-overlay';
+const baseCtx = baseCanvas.getContext('2d');
+const ovCtx = overlayCanvas.getContext('2d');
+if (!baseCtx || !ovCtx) return;
+baseCanvas.setAttribute('aria-hidden', 'true');
+overlayCanvas.setAttribute('aria-hidden', 'true');
+plot.replaceChildren(baseCanvas, overlayCanvas);
+
+let start, end, low, high, animLow, animHigh;
+let index, cursorActive = false, externalIndex = null;
+let width = 0, height = 0, dpr = 1;
+let zoomWidth = 0;
+let targetScales = [[0, 1], [0, 1]];
+let currScales = [[0, 1], [0, 1]];
+let shown = [], seriesAlpha = lines.map(() => 0);
+let drag = null, brush = null, touch = null, timer = 0;
+let animX = null, animY = null, animAlpha = 0, lastFrameTime = 0, rafId = 0;
+let baseDirty = true, lastReadoutKey = '';
+let bgRgb = [252, 251, 248], paperColor = '#fcfbf8', inkColor = '#111111', ink2Color = '#5b5b5b', ink3Color = '#9a9a9a', inkMetaColor = '#737373', gridLineColor = '#eae8e4', gridZeroColor = '#c9c3b8', ruleColor = '#e4e4e4', profitColor = '#9f2d36', lossColor = '#236449', fontSans = 'system-ui, sans-serif';
+let rangeGroup = null, rangePill = null, rangeMeta = null, resetBtn = null, presetButtons = [];
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const step = () => Math.max(1, high - low);
-const px = i => high === low ? width / 2 : (i - low) / step() * (width - 2) + 1;
-const py = (value, axis) => {
-const [min, max] = scales[axis];
-return 18 + (max - value) / (max - min) * (height - 54);
+const dateLabel = date => date.slice(5).replace('-', '/');
+const padTop = 20, padBottom = 34;
+const plotLeft = () => 2;
+const plotRight = () => Math.max(4, width - 2);
+const plotWidth = () => Math.max(1, plotRight() - plotLeft());
+const plotBottom = () => Math.max(padTop + 20, height - padBottom);
+const dayAt = frac => {
+const f = clamp(frac, 0, dayNums.length - 1);
+const i0 = Math.floor(f), i1 = Math.min(dayNums.length - 1, i0 + 1);
+return dayNums[i0] + (dayNums[i1] - dayNums[i0]) * (f - i0);
 };
-const indexAt = x => clamp(Math.round(low + x / Math.max(1, width) * (high - low)), low, high);
-const label = (value, line) => value.toFixed(2) + line.unit;
+const px = i => {
+if (animHigh <= animLow) return width / 2;
+const ld = dayAt(animLow), rd = dayAt(animHigh);
+const span = Math.max(0.001, rd - ld);
+return plotLeft() + (dayAt(i) - ld) / span * plotWidth();
+};
+const py = (value, axis = 0) => {
+const [min, max] = currScales[axis];
+return padTop + (max - value) / Math.max(1e-9, max - min) * (plotBottom() - padTop);
+};
+const indexAt = x => {
+if (low === high) return low;
+let lo = low, hi = high;
+while (hi - lo > 1) {
+const mid = (lo + hi) >> 1;
+if (px(mid) < x) lo = mid;
+else hi = mid;
+}
+return Math.abs(px(lo) - x) <= Math.abs(px(hi) - x) ? lo : hi;
+};
+const fmtValue = (value, line) => (line.unit === '%' && value > 0 && options.signed ? '+' : '') + value.toFixed(2) + line.unit;
+const fmtDelta = (value, unit) => (value > 0 ? '+' : '') + value.toFixed(2) + unit;
 const defaultIndex = () => {
 if (!options.area) return high;
 let min = Infinity, result = high;
 for (let i = low; i <= high; i++) {
-if (lines[0].values[i] < min) { min = lines[0].values[i]; result = i; }
+if (Number.isFinite(lines[0].values[i]) && lines[0].values[i] < min) { min = lines[0].values[i]; result = i; }
 }
 return result;
 };
+function readThemeTokens() {
+const cs = getComputedStyle(document.documentElement);
+paperColor = cs.getPropertyValue('--paper').trim() || paperColor;
+inkColor = cs.getPropertyValue('--ink').trim() || inkColor;
+ink2Color = cs.getPropertyValue('--ink-2').trim() || ink2Color;
+ink3Color = cs.getPropertyValue('--ink-3').trim() || ink3Color;
+inkMetaColor = cs.getPropertyValue('--ink-meta').trim() || inkMetaColor;
+gridLineColor = cs.getPropertyValue('--grid-line').trim() || gridLineColor;
+gridZeroColor = cs.getPropertyValue('--grid-zero').trim() || gridZeroColor;
+ruleColor = cs.getPropertyValue('--rule').trim() || ruleColor;
+profitColor = cs.getPropertyValue('--profit').trim() || profitColor;
+lossColor = cs.getPropertyValue('--loss').trim() || lossColor;
+fontSans = cs.getPropertyValue('--font-sans').trim() || fontSans;
+const section = host.closest('.section') || document.body;
+const rawBg = getComputedStyle(section).backgroundColor;
+const parsed = parseRgbTriplet(rawBg);
+bgRgb = rawBg && rawBg !== 'transparent' && !rawBg.endsWith(', 0)') ? parsed : hexToRgb(paperColor);
+}
+function computePresets() {
+if (start == null || end == null || end <= start) return [];
+const endDay = dayNums[end];
+const endYear = data.d[end].slice(0, 4);
+const findFrom = minDay => {
+for (let i = start; i <= end; i++) if (dayNums[i] >= minDay) return i;
+return start;
+};
+const defs = [
+{ id: '1m', label: '1月', first: findFrom(endDay - 31) },
+{ id: '3m', label: '3月', first: findFrom(endDay - 92) },
+{ id: '6m', label: '6月', first: findFrom(endDay - 183) },
+];
+if (data.d[start].slice(0, 4) !== endYear) {
+const ytd = data.d.findIndex((d, i) => i >= start && i <= end && d.startsWith(endYear));
+if (ytd > start) defs.push({ id: 'ytd', label: '今年', first: ytd });
+}
+defs.push({ id: 'all', label: '全部', first: start });
+return defs;
+}
+function syncRangeUi() {
+if (!rangesBar) return;
+const isZoomed = low > start || high < end;
+if (resetBtn) resetBtn.hidden = !isZoomed && !brush;
+if (rangeMeta) rangeMeta.textContent = `${dateLabel(data.d[low])} – ${dateLabel(data.d[high])} · ${high - low + 1}点`;
+let activeBtn = null;
+presetButtons.forEach(btn => {
+const pressed = btn.dataset.preset === activeRangePreset;
+btn.setAttribute('aria-pressed', String(pressed));
+if (pressed) activeBtn = btn;
+});
+positionPill(rangeGroup, rangePill, activeBtn);
+}
+function buildRangesBar() {
+if (!options.ranges) return;
+if (!rangesBar) {
+const targetSection = host.closest('.section');
+rangesBar = document.createElement('div');
+rangesBar.className = 'line-ranges';
+rangesBar.id = 'chartRangesBar';
+if (targetSection) {
+const outMargin = getComputedStyle(targetSection).getPropertyValue('--section-out').trim();
+if (outMargin) rangesBar.style.setProperty('--ranges-out', outMargin);
+targetSection.before(rangesBar);
+} else {
+host.before(rangesBar);
+}
+}
+const defs = computePresets();
+rangeGroup = document.createElement('div');
+rangeGroup.className = 'line-range-group';
+rangeGroup.setAttribute('role', 'group');
+rangeGroup.setAttribute('aria-label', '时间范围');
+rangePill = document.createElement('i');
+rangePill.className = 'line-range-pill';
+rangePill.setAttribute('aria-hidden', 'true');
+rangeGroup.append(rangePill);
+presetButtons = defs.map(def => {
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'line-range-btn';
+btn.dataset.preset = def.id;
+btn.textContent = def.label;
+btn.setAttribute('aria-pressed', String(def.id === activeRangePreset));
+btn.onclick = () => {
+brush = null;
+syncChartWindow(def.id, host);
+};
+rangeGroup.append(btn);
+return btn;
+});
+const right = document.createElement('div');
+right.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;';
+resetBtn = document.createElement('button');
+resetBtn.type = 'button';
+resetBtn.className = 'line-reset-btn';
+resetBtn.textContent = '重置视图';
+resetBtn.hidden = true;
+resetBtn.onclick = () => {
+brush = null;
+syncChartWindow('all', host);
+};
+rangeMeta = document.createElement('span');
+rangeMeta.className = 'line-range-meta';
+right.append(rangeMeta, resetBtn);
+rangesBar.replaceChildren(right, rangeGroup);
+requestAnimationFrame(syncRangeUi);
+}
+function computeTargetScales() {
+const active = lines.flatMap((line, i) => {
+if (!shown[i] && seriesAlpha[i] < 0.02) return [];
+let min = Infinity, max = -Infinity;
+for (let p = low; p <= high; p++) {
+const v = line.values[p];
+if (!Number.isFinite(v)) continue;
+if (v < min) min = v;
+if (v > max) max = v;
+}
+return min === Infinity ? [] : [{ line, i, min, max }];
+});
+return [0, 1].map(axis => {
+const group = active.filter(item => (item.line.axis || 0) === axis);
+if (!group.length) return [0, 1];
+let min = Math.min(...group.map(item => item.min));
+let max = Math.max(...group.map(item => item.max));
+if (options.area && axis === 0) {
+max = Math.max(0, max);
+const span = Math.max(1, max - min);
+return [min - span * 0.12, max + span * 0.04];
+}
+if (options.smartPadding) {
+const span = max - min;
+const pad = Math.max(span * 0.16, 1.5);
+return [min - pad, max + pad];
+}
+const span = max - min || Math.abs(max) || 1;
+const pad = span * 0.12;
+return [min - pad, max + pad];
+});
+}
+function snapScales() {
+targetScales = computeTargetScales();
+currScales = targetScales.map(s => [...s]);
+}
 function changeRange(first, last) {
-start = low = first;
-end = high = last;
-zoomWidth = end - start;
+start = low = animLow = first;
+end = high = animHigh = last;
+zoomWidth = Math.max(1, end - start);
+activeRangePreset = 'all';
 index = defaultIndex();
-cursor = null;
+cursorActive = false;
+externalIndex = null;
+brush = null;
+animAlpha = 0;
 shown = lines.map(line => !line.money || moneyVisible ?
 (moneyVisible ? line.enabled !== false : !line.money) : false);
+seriesAlpha = shown.map(flag => flag ? 1 : 0);
 legend.replaceChildren(...lines.flatMap((line, i) => {
 if ((line.money && !moneyVisible) || options.area) return [];
 const button = document.createElement('button');
@@ -441,219 +755,737 @@ button.setAttribute('aria-pressed', String(shown[i]));
 button.onclick = () => {
 shown[i] = !shown[i];
 button.setAttribute('aria-pressed', String(shown[i]));
-schedule();
+targetScales = computeTargetScales();
+if (prefersReducedMotion()) {
+seriesAlpha[i] = shown[i] ? 1 : 0;
+currScales = targetScales.map(s => [...s]);
+}
+baseDirty = true;
+kick();
 };
 return [button];
 }));
-draw();
+buildRangesBar();
+snapScales();
+baseDirty = true;
+lastReadoutKey = '';
+readThemeTokens();
+renderNow();
 }
-function measureAndDraw() {
+function applyPreset(preset) {
+if (start == null) return;
+const defs = computePresets();
+const match = defs.find(d => d.id === preset) || defs[defs.length - 1];
+if (!match) return;
+low = match.first;
+high = end;
+zoomWidth = Math.max(1, high - low);
+index = defaultIndex();
+brush = null;
+if (prefersReducedMotion()) {
+animLow = low;
+animHigh = high;
+}
+targetScales = computeTargetScales();
+if (prefersReducedMotion()) currScales = targetScales.map(s => [...s]);
+baseDirty = true;
+lastReadoutKey = '';
+syncRangeUi();
+kick();
+}
+function syncCursor(nextIndex) {
+externalIndex = nextIndex == null ? null : clamp(nextIndex, low, high);
+if (externalIndex != null) index = externalIndex;
+kick();
+}
+function measureAndDraw(flush = false) {
 const { clientWidth, clientHeight } = plot;
-if (!clientWidth || !clientHeight || (clientWidth === width && clientHeight === height)) return;
+if (!clientWidth || !clientHeight) return;
+const nextDpr = Math.min(window.devicePixelRatio || 1, 3);
+if (flush) {
+cursorActive = false;
+externalIndex = null;
+animAlpha = 0;
+animLow = low;
+animHigh = high;
+snapScales();
+}
+if (clientWidth === width && clientHeight === height && nextDpr === dpr && !flush) return;
 width = clientWidth;
 height = clientHeight;
-const dpr = Math.min(window.devicePixelRatio || 1, 3);
-canvas.width = Math.round(width * dpr);
-canvas.height = Math.round(height * dpr);
-ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-draw();
+dpr = nextDpr;
+baseCanvas.width = Math.round(width * dpr);
+baseCanvas.height = Math.round(height * dpr);
+overlayCanvas.width = Math.round(width * dpr);
+overlayCanvas.height = Math.round(height * dpr);
+baseCtx.setTransform(baseCanvas.width / width, 0, 0, baseCanvas.height / height, 0, 0);
+ovCtx.setTransform(overlayCanvas.width / width, 0, 0, overlayCanvas.height / height, 0, 0);
+readThemeTokens();
+baseDirty = true;
+syncRangeUi();
+renderNow();
 }
-function draw() {
-if (!width || start == null) return;
+function visibleRecords() {
+const lo = Math.max(start, Math.floor(animLow));
+const hi = Math.min(end, Math.ceil(animHigh));
+return lines.flatMap((line, i) => {
+const alpha = seriesAlpha[i];
+if (!shown[i] && alpha < 0.02) return [];
+let min = null, max = null;
+for (let p = lo; p <= hi; p++) {
+const v = line.values[p];
+if (!Number.isFinite(v)) continue;
+if (min == null || v < line.values[min]) min = p;
+if (max == null || v > line.values[max]) max = p;
+}
+return min == null ? [] : [{ line, i, min, max, alpha }];
+});
+}
+function drawBase(records) {
+const ctx = baseCtx;
 ctx.clearRect(0, 0, width, height);
+if (!width || start == null) return;
 const mobile = window.innerWidth <= 600;
-const records = lines.flatMap((line, i) => {
-if (!shown[i]) return [];
-let min, max;
-for (let point = low; point <= high; point++) {
-const value = line.values[point];
-if (!Number.isFinite(value)) continue;
-if (min == null || value < line.values[min]) min = point;
-if (max == null || value > line.values[max]) max = point;
-}
-return min == null ? [] : [{ line, min, max, lane: i }];
-});
-scales = [0, 1].map(axis => {
-const ranges = records.filter(({line}) => (line.axis || 0) === axis);
-const min = ranges.length ? Math.min(...ranges.map(({line, min}) => line.values[min])) : 0;
-const max = ranges.length ? Math.max(...ranges.map(({line, max}) => line.values[max])) : 1;
-const padding = options.padding || (max - min || Math.abs(max) || 1) * .08;
-return [min - padding, max + padding];
-});
-ctx.font = '10px system-ui, sans-serif';
+const bottom = plotBottom();
+const pLeft = plotLeft(), pRight = plotRight();
+const primaryRecords = records.filter(r => r.alpha > 0.02);
+const activeAxes = new Set(primaryRecords.map(r => r.line.axis || 0));
+const singleAxis = activeAxes.size === 1 ? [...activeAxes][0] : 0;
+const [zMin, zMax] = currScales[singleAxis];
+const hasZero = zMin < 0 && zMax > 0;
+const zeroY = hasZero ? py(0, singleAxis) : null;
+
+ctx.font = `10px ${fontSans}`;
 ctx.lineWidth = 1;
-const bottom = height - 36;
-if (options.grid) {
-ctx.strokeStyle = '#eae8e4';
+const ticks = options.grid ? 4 : 3;
+ctx.strokeStyle = gridLineColor;
 ctx.beginPath();
-for (let i = 0; i <= 4; i++) {
-const y = Math.round(18 + (bottom - 18) * i / 4) + .5;
-ctx.moveTo(0, y); ctx.lineTo(width, y);
-if (!mobile) {
+for (let i = 0; i <= ticks; i++) {
+const y = Math.round(padTop + (bottom - padTop) * i / ticks) + 0.5;
+if (zeroY != null && Math.abs(y - zeroY) < 18) continue;
+ctx.moveTo(pLeft, y);
+ctx.lineTo(pRight, y);
+}
+ctx.stroke();
+if (!mobile && primaryRecords.length) {
+for (let i = 0; i <= ticks; i++) {
+const y = Math.round(padTop + (bottom - padTop) * i / ticks) + 0.5;
+if (zeroY != null && Math.abs(y - zeroY) < 18) continue;
 for (const axis of [0, 1]) {
-const record = records.find(({line}) => (line.axis || 0) === axis);
-if (!record) continue;
-const [min, max] = scales[axis];
+const rec = primaryRecords.find(r => (r.line.axis || 0) === axis);
+if (!rec) continue;
+const [min, max] = currScales[axis];
+const v = max - (max - min) * i / ticks;
 ctx.textAlign = axis ? 'right' : 'left';
-ctx.fillStyle = '#737373';
-ctx.fillText(Number((max - (max - min) * i / 4).toFixed(1)) + record.line.unit,
-axis ? width - 4 : 4, y - 3);
+ctx.fillStyle = inkMetaColor;
+ctx.fillText((Math.abs(v) < 0.05 ? '0' : v.toFixed(1)) + rec.line.unit, axis ? pRight - 2 : pLeft + 2, y - 4);
 }
 }
 }
-ctx.stroke();
-} else if (!mobile && records.length) {
-ctx.fillStyle = '#737373';
-ctx.textAlign = 'left';
-for (let tick = 0; tick <= 4; tick++) {
-const [min, max] = scales[0];
-ctx.fillText(Number((max - (max - min) * tick / 4).toFixed(1)) + '%',
-4, 15 + (bottom - 18) * tick / 4);
-}
-}
-ctx.strokeStyle = '#e4e4e4';
-ctx.beginPath(); ctx.moveTo(0, bottom + .5); ctx.lineTo(width, bottom + .5); ctx.stroke();
-const count = Math.min(high - low, Math.max(1, Math.floor(width / (mobile ? 85 : 120))));
-for (let i = 0; i <= count; i++) {
-const point = low + (count ? Math.round(i / count * (high - low)) : 0);
-ctx.textAlign = px(point) < 20 ? 'left' : px(point) > width - 20 ? 'right' : 'center';
-ctx.fillStyle = '#737373';
-ctx.fillText(dateLabel(data.d[point]), px(point), bottom + 16);
-}
-for (const { line, min, max, lane } of records) {
-const axis = line.axis || 0;
-let connected = false;
-ctx.strokeStyle = line.color;
-ctx.lineWidth = mobile ? 1.3 : 2;
+if (zeroY != null) {
+const y = Math.round(zeroY) + 0.5;
+ctx.strokeStyle = gridZeroColor;
+ctx.lineWidth = 1;
 ctx.beginPath();
-for (let point = low; point <= high; point++) {
-const value = line.values[point];
-if (!Number.isFinite(value)) { connected = false; continue; }
-const x = px(point), y = py(value, axis);
-if (connected) ctx.lineTo(x, y);
-else ctx.moveTo(x, y);
-connected = true;
-}
+ctx.moveTo(pLeft, y);
+ctx.lineTo(pRight, y);
 ctx.stroke();
-if (options.area && connected) {
-ctx.lineTo(px(high), 18); ctx.lineTo(px(low), 18); ctx.closePath();
-const gradient = ctx.createLinearGradient(0, 18, 0, bottom);
-gradient.addColorStop(0, 'rgba(0,0,0,.02)');
-gradient.addColorStop(1, 'rgba(0,0,0,.32)');
-ctx.fillStyle = gradient;
+const rec = primaryRecords.find(r => (r.line.axis || 0) === singleAxis);
+if (rec && !mobile) {
+ctx.textAlign = singleAxis ? 'right' : 'left';
+ctx.fillStyle = ink2Color;
+ctx.fillText('0' + rec.line.unit, singleAxis ? pRight - 2 : pLeft + 2, y - 4);
+}
+}
+if (options.smartPadding && primaryRecords.length === 1) {
+const [sMin, sMax] = currScales[primaryRecords[0].line.axis || 0];
+if (sMin > 1) {
+ctx.textAlign = mobile ? 'left' : 'right';
+ctx.fillStyle = ink3Color;
+ctx.fillText(`纵轴 ${Math.floor(sMin)}%–${Math.ceil(sMax)}%`, mobile ? pLeft + 2 : pRight - 2, padTop - 7);
+}
+}
+ctx.strokeStyle = ruleColor;
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(pLeft, Math.round(bottom) + 0.5);
+ctx.lineTo(pRight, Math.round(bottom) + 0.5);
+ctx.stroke();
+const labelCount = Math.min(high - low, Math.max(1, Math.floor(width / (mobile ? 82 : 120))));
+const ld = dayAt(animLow), rd = dayAt(animHigh);
+ctx.fillStyle = inkMetaColor;
+for (let i = 0; i <= labelCount; i++) {
+const targetDay = ld + (rd - ld) * (i / labelCount);
+let best = low, bestDist = Infinity;
+for (let p = low; p <= high; p++) {
+const d = Math.abs(dayNums[p] - targetDay);
+if (d < bestDist) { bestDist = d; best = p; }
+}
+const x = px(best);
+ctx.textAlign = x < 24 ? 'left' : x > width - 24 ? 'right' : 'center';
+ctx.fillText(dateLabel(data.d[best]), x, bottom + 17);
+}
+const singleVisible = primaryRecords.length === 1;
+const drawLo = Math.max(start, Math.floor(animLow) - 1);
+const drawHi = Math.min(end, Math.ceil(animHigh) + 1);
+ctx.save();
+ctx.beginPath();
+ctx.rect(pLeft, padTop - 4, plotWidth(), bottom - padTop + 8);
+ctx.clip();
+
+for (const rec of primaryRecords) {
+const { line, alpha } = rec;
+const axis = line.axis || 0;
+const [lr, lg, lb] = hexToRgb(line.color);
+if (singleVisible || options.area) {
+let firstX = null, lastX = null;
+ctx.save();
+ctx.globalAlpha = alpha;
+ctx.beginPath();
+for (let p = drawLo; p <= drawHi; p++) {
+const v = line.values[p];
+if (!Number.isFinite(v)) continue;
+const x = px(p), y = py(v, axis);
+if (firstX == null) { firstX = x; ctx.moveTo(x, y); }
+else ctx.lineTo(x, y);
+lastX = x;
+}
+if (firstX != null) {
+if (options.area) {
+ctx.lineTo(lastX, padTop);
+ctx.lineTo(firstX, padTop);
+ctx.closePath();
+const grad = ctx.createLinearGradient(0, padTop, 0, bottom);
+grad.addColorStop(0, `rgba(${lr},${lg},${lb},0.02)`);
+grad.addColorStop(1, `rgba(${lr},${lg},${lb},0.22)`);
+ctx.fillStyle = grad;
+} else {
+ctx.lineTo(lastX, bottom);
+ctx.lineTo(firstX, bottom);
+ctx.closePath();
+const grad = ctx.createLinearGradient(0, padTop, 0, bottom);
+grad.addColorStop(0, `rgba(${lr},${lg},${lb},0.13)`);
+grad.addColorStop(1, `rgba(${lr},${lg},${lb},0.005)`);
+ctx.fillStyle = grad;
+}
 ctx.fill();
 }
-for (const point of min === max ? [max] : [max, min]) {
-const x = px(point), y = py(line.values[point], axis);
-ctx.fillStyle = line.color;
-ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
-const value = label(line.values[point], line);
-const offset = (options.grid ? lane * 10 : 0);
-const textY = clamp(point === max ? y - 6 - offset : y + 13 + offset, 12, bottom + 1);
-ctx.textAlign = 'left';
-const textWidth = ctx.measureText(value).width;
-const textX = clamp(x - textWidth / 2, 2, Math.max(2, width - textWidth - 2));
-ctx.fillStyle = '#fcfbf8';
-ctx.fillRect(textX - 1, textY - 9, textWidth + 2, 12);
-ctx.fillStyle = line.color;
-ctx.fillText(value, textX, textY);
+ctx.restore();
 }
+ctx.save();
+ctx.strokeStyle = line.color;
+ctx.lineWidth = mobile ? 1.6 : 2;
+ctx.lineJoin = 'round';
+ctx.lineCap = 'round';
+let prevP = null;
+for (let p = drawLo; p <= drawHi; p++) {
+const v = line.values[p];
+if (!Number.isFinite(v)) { prevP = null; continue; }
+if (prevP != null) {
+const isGap = dayNums[p] - dayNums[prevP] > 10;
+ctx.globalAlpha = isGap ? alpha * 0.48 : alpha;
+ctx.setLineDash(isGap ? [3, 3] : []);
+ctx.beginPath();
+ctx.moveTo(px(prevP), py(line.values[prevP], axis));
+ctx.lineTo(px(p), py(v, axis));
+ctx.stroke();
 }
-if (cursor) {
-const x = px(index);
-ctx.lineWidth = 1;
-ctx.strokeStyle = '#9a9a9a';
-ctx.setLineDash([4, 3]);
-ctx.beginPath(); ctx.moveTo(x, 18); ctx.lineTo(x, bottom);
-ctx.moveTo(0, cursor.y); ctx.lineTo(width, cursor.y); ctx.stroke();
+prevP = p;
+}
 ctx.setLineDash([]);
-for (const { line } of records) {
-const value = line.values[index];
-if (!Number.isFinite(value)) continue;
+ctx.restore();
+}
+ctx.restore();
+const placedBoxes = [];
+for (const rec of primaryRecords) {
+if (rec.alpha < 0.35) continue;
+const { line, min, max, alpha } = rec;
+const axis = line.axis || 0;
+const pts = min === max ? [{ p: max, isMax: true }] : [{ p: max, isMax: true }, { p: min, isMax: false }];
+for (const { p, isMax } of pts) {
+const x = px(p);
+if (x < pLeft - 2 || x > pRight + 2) continue;
+const y = py(line.values[p], axis);
+ctx.save();
+ctx.globalAlpha = alpha;
+ctx.fillStyle = paperColor;
+ctx.beginPath(); ctx.arc(x, y, 4.4, 0, Math.PI * 2); ctx.fill();
 ctx.fillStyle = line.color;
-ctx.beginPath(); ctx.arc(x, py(value, line.axis || 0), 3.5, 0, Math.PI * 2); ctx.fill();
+ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fill();
+const text = fmtValue(line.values[p], line);
+ctx.font = `10px ${fontSans}`;
+const tw = ctx.measureText(text).width;
+const boxW = tw + 14;
+const boxH = 15;
+const bx = clamp(x - boxW / 2, pLeft + 1, Math.max(pLeft + 1, pRight - boxW - 1));
+let by = isMax ? y - boxH - 6 : y + 6;
+by = clamp(by, padTop - 2, bottom - boxH - 2);
+for (let attempt = 0; attempt < 4; attempt++) {
+const hit = placedBoxes.some(b => bx < b.x + b.w + 2 && bx + boxW + 2 > b.x && by < b.y + b.h + 1 && by + boxH + 1 > b.y);
+if (!hit) break;
+by = clamp(by + (isMax ? -(boxH + 2) : (boxH + 2)), padTop - 2, bottom - boxH - 2);
+}
+placedBoxes.push({ x: bx, y: by, w: boxW, h: boxH });
+ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},0.9)`;
+roundRect(ctx, bx, by, boxW, boxH, 3);
+ctx.fill();
+ctx.fillStyle = line.color;
+ctx.beginPath(); ctx.arc(bx + 5, by + boxH / 2, 2.2, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = inkColor;
+ctx.textAlign = 'left';
+ctx.textBaseline = 'middle';
+ctx.fillText(text, bx + 10, by + boxH / 2 + 0.5);
+ctx.textBaseline = 'alphabetic';
+ctx.restore();
 }
 }
-const readout = [data.d[index], ...records.flatMap(({line}) => {
-const value = line.values[index];
-return Number.isFinite(value) ? [line.name + ' ' + label(value, line)] : [];
-})].join('　');
-if (reading.textContent !== readout) reading.textContent = readout;
 }
-function schedule() {
-if (frame) return;
-frame = requestAnimationFrame(() => { frame = 0; draw(); });
+function roundRect(ctx, x, y, w, h, r) {
+ctx.beginPath();
+ctx.moveTo(x + r, y);
+ctx.lineTo(x + w - r, y);
+ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+ctx.lineTo(x + w, y + h - r);
+ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+ctx.lineTo(x + r, y + h);
+ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+ctx.lineTo(x, y + r);
+ctx.quadraticCurveTo(x, y, x + r, y);
+ctx.closePath();
 }
-function scrub(x, y, buzz = false) {
+function drawPill(ctx, text, cx, y, bg, fg, align = 'center') {
+ctx.font = `10px ${fontSans}`;
+const tw = ctx.measureText(text).width;
+const pw = tw + 10, ph = 16;
+const pxLeft = align === 'left' ? cx : align === 'right' ? cx - pw : cx - pw / 2;
+const bx = clamp(pxLeft, plotLeft(), Math.max(plotLeft(), plotRight() - pw));
+const by = clamp(y, 1, height - ph - 1);
+ctx.fillStyle = bg;
+roundRect(ctx, bx, by, pw, ph, 4);
+ctx.fill();
+ctx.fillStyle = fg;
+ctx.textAlign = 'left';
+ctx.textBaseline = 'middle';
+ctx.fillText(text, bx + 5, by + ph / 2 + 0.5);
+ctx.textBaseline = 'alphabetic';
+return { x: bx, w: pw };
+}
+function drawOverlay(records) {
+const ctx = ovCtx;
+ctx.clearRect(0, 0, width, height);
+if (!width || start == null) return;
+const bottom = plotBottom();
+const pLeft = plotLeft(), pRight = plotRight();
+const visible = records.filter(r => r.alpha > 0.15);
+const [ir, ig, ib] = hexToRgb(inkColor);
+if (brush) {
+const lo = Math.min(brush.a, brush.b), hi = Math.max(brush.a, brush.b);
+const x1 = clamp(px(lo), pLeft, pRight);
+const x2 = clamp(px(hi), pLeft, pRight);
+ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},0.58)`;
+if (x1 > pLeft) ctx.fillRect(pLeft, padTop - 2, x1 - pLeft, bottom - padTop + 4);
+if (x2 < pRight) ctx.fillRect(x2, padTop - 2, pRight - x2, bottom - padTop + 4);
+ctx.fillStyle = `rgba(${ir},${ig},${ib},0.045)`;
+ctx.fillRect(x1, padTop, Math.max(1, x2 - x1), bottom - padTop);
+ctx.strokeStyle = `rgba(${ir},${ig},${ib},0.35)`;
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(Math.round(x1) + 0.5, padTop); ctx.lineTo(Math.round(x1) + 0.5, bottom);
+ctx.moveTo(Math.round(x2) + 0.5, padTop); ctx.lineTo(Math.round(x2) + 0.5, bottom);
+ctx.stroke();
+for (const { line, alpha } of visible) {
+const axis = line.axis || 0;
+const [lr, lg, lb] = hexToRgb(line.color);
+for (const p of [lo, hi]) {
+const v = line.values[p];
+if (!Number.isFinite(v)) continue;
+const dx = px(p), dy = py(v, axis);
+ctx.fillStyle = `rgba(${lr},${lg},${lb},${0.16 * alpha})`;
+ctx.beginPath(); ctx.arc(dx, dy, 9, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = paperColor;
+ctx.beginPath(); ctx.arc(dx, dy, 4.8, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = line.color;
+ctx.beginPath(); ctx.arc(dx, dy, 3.2, 0, Math.PI * 2); ctx.fill();
+}
+}
+ctx.fillStyle = `rgb(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]})`;
+ctx.fillRect(0, bottom + 1, width, Math.max(0, height - bottom - 1));
+const b1 = drawPill(ctx, dateLabel(data.d[lo]), x1, bottom + 3, inkColor, paperColor, 'center');
+if (hi !== lo) {
+const targetCx = Math.max(x2, b1.x + b1.w + 26);
+drawPill(ctx, dateLabel(data.d[hi]), targetCx, bottom + 3, inkColor, paperColor, 'center');
+}
+return;
+}
+
+if (animAlpha < 0.015 || animX == null) return;
+const cx = clamp(animX, pLeft, pRight);
+const activeIdx = clamp(index, low, high);
+ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},${(0.56 * animAlpha).toFixed(3)})`;
+if (cx < pRight) ctx.fillRect(cx, padTop - 2, pRight - cx, bottom - padTop + 4);
+ctx.strokeStyle = `rgba(${ir},${ig},${ib},${(0.28 * animAlpha).toFixed(3)})`;
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(Math.round(cx) + 0.5, padTop);
+ctx.lineTo(Math.round(cx) + 0.5, bottom);
+ctx.stroke();
+if (visible.length === 1) {
+const { line } = visible[0];
+const axis = line.axis || 0;
+const v = line.values[activeIdx];
+if (Number.isFinite(v)) {
+const sy = animY != null ? animY : py(v, axis);
+ctx.strokeStyle = `rgba(${ir},${ig},${ib},${(0.18 * animAlpha).toFixed(3)})`;
+ctx.beginPath();
+ctx.moveTo(pLeft, Math.round(sy) + 0.5);
+ctx.lineTo(pRight, Math.round(sy) + 0.5);
+ctx.stroke();
+ctx.save();
+ctx.globalAlpha = animAlpha;
+drawPill(ctx, fmtValue(v, line), axis ? pRight - 2 : pLeft + 2, sy - 8, inkColor, paperColor, axis ? 'right' : 'left');
+ctx.restore();
+}
+}
+for (const { line, alpha } of visible) {
+const v = line.values[activeIdx];
+if (!Number.isFinite(v)) continue;
+const axis = line.axis || 0;
+const dy = py(v, axis);
+const [lr, lg, lb] = hexToRgb(line.color);
+const scale = 0.85 + 0.15 * animAlpha;
+ctx.fillStyle = `rgba(${lr},${lg},${lb},${(0.16 * animAlpha * alpha).toFixed(3)})`;
+ctx.beginPath(); ctx.arc(cx, dy, 10.5 * scale, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = paperColor;
+ctx.globalAlpha = animAlpha * alpha;
+ctx.beginPath(); ctx.arc(cx, dy, 5.2 * scale, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = line.color;
+ctx.beginPath(); ctx.arc(cx, dy, 3.3 * scale, 0, Math.PI * 2); ctx.fill();
+ctx.globalAlpha = 1;
+}
+ctx.save();
+ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},${Math.min(1, animAlpha * 1.4).toFixed(3)})`;
+ctx.fillRect(0, bottom + 1, width, Math.max(0, height - bottom - 1));
+ctx.globalAlpha = animAlpha;
+drawPill(ctx, dateLabel(data.d[activeIdx]), cx, bottom + 3, inkColor, paperColor, 'center');
+ctx.restore();
+}
+function updateReadout(records) {
+const visible = records.filter(r => r.alpha > 0.15);
+const makeEl = (tag, cls, text) => {
+const el = document.createElement(tag);
+if (cls) el.className = cls;
+if (text !== undefined) el.textContent = text;
+return el;
+};
+if (brush) {
+const lo = Math.min(brush.a, brush.b), hi = Math.max(brush.a, brush.b);
+const key = `B:${lo}:${hi}:${brush.pinned}:${visible.map(r => r.i).join(',')}:${moneyVisible}`;
+if (key === lastReadoutKey) return;
+lastReadoutKey = key;
+const nodes = [makeEl('span', 'line-reading-date', `${data.d[lo].slice(5)} → ${data.d[hi].slice(5)}`)];
+for (const { line } of visible) {
+const v0 = line.values[lo], v1 = line.values[hi];
+if (!Number.isFinite(v0) || !Number.isFinite(v1)) continue;
+const delta = v1 - v0;
+const item = makeEl('span', 'line-reading-item');
+const sw = makeEl('i', 'line-reading-swatch');
+sw.style.background = line.color;
+item.append(sw, makeEl('span', 'line-reading-name', line.name));
+item.append(makeEl('span', 'line-reading-delta ' + colorClass(delta), fmtDelta(delta, line.unit)));
+nodes.push(item);
+}
+if (options.ranges && data.o) {
+let peak = 0, maxDd = 0;
+for (let p = lo; p <= hi; p++) {
+const cur = data.o[p] || 0;
+if (cur > peak) peak = cur;
+if (peak > 0) maxDd = Math.min(maxDd, (cur - peak) / peak * 100);
+}
+const ddItem = makeEl('span', 'line-reading-item');
+ddItem.append(makeEl('span', 'line-reading-name', '区间回撤'), makeEl('span', 'line-reading-delta down', maxDd.toFixed(2) + '%'));
+nodes.push(ddItem);
+}
+if (brush.pinned) nodes.push(makeEl('span', 'line-reading-badge', '点击清除'));
+reading.replaceChildren(...nodes);
+return;
+}
+
+const activeIdx = clamp(index, low, high);
+const key = `P:${activeIdx}:${low}:${visible.map(r => r.i).join(',')}:${moneyVisible}:${cursorActive || externalIndex != null}`;
+if (key === lastReadoutKey) return;
+lastReadoutKey = key;
+const nodes = [makeEl('span', 'line-reading-date', data.d[activeIdx])];
+for (const { line } of visible) {
+const v = line.values[activeIdx];
+if (!Number.isFinite(v)) continue;
+const item = makeEl('span', 'line-reading-item');
+const sw = makeEl('i', 'line-reading-swatch');
+sw.style.background = line.color;
+item.append(sw, makeEl('span', 'line-reading-name', line.name), makeEl('span', 'line-reading-val', fmtValue(v, line)));
+if (activeIdx > low && Number.isFinite(line.values[low]) && visible.length <= 2) {
+const dFromStart = v - line.values[low];
+if (Math.abs(dFromStart) >= 0.005) {
+const deltaLabel = options.area ? '' : `Δ${fmtDelta(dFromStart, line.unit)}`;
+if (deltaLabel) item.append(makeEl('span', 'line-reading-delta ' + colorClass(dFromStart), deltaLabel));
+}
+}
+nodes.push(item);
+}
+if (!cursorActive && externalIndex == null && options.ranges && !window.matchMedia?.('(hover: none)').matches) {
+nodes.push(makeEl('span', 'line-reading-hint', '拖拽对比区间'));
+}
+reading.replaceChildren(...nodes);
+}
+function renderNow() {
+if (!width || start == null) return;
+const records = visibleRecords();
+if (baseDirty) {
+drawBase(records);
+baseDirty = false;
+}
+drawOverlay(records);
+updateReadout(records);
+}
+function stepFrame(now) {
+rafId = 0;
+const dt = lastFrameTime ? clamp(now - lastFrameTime, 8, 50) : 16.67;
+lastFrameTime = now;
+const reduce = prefersReducedMotion();
+const kWindow = reduce ? 1 : 1 - Math.pow(0.72, dt / 16.67);
+const kCursor = reduce ? 1 : 1 - Math.pow(0.55, dt / 16.67);
+const kAlpha = reduce ? 1 : 1 - Math.pow(0.68, dt / 16.67);
+let moving = false;
+
+if (Math.abs(low - animLow) > 0.01 || Math.abs(high - animHigh) > 0.01) {
+animLow += (low - animLow) * kWindow;
+animHigh += (high - animHigh) * kWindow;
+baseDirty = true;
+moving = true;
+} else if (animLow !== low || animHigh !== high) {
+animLow = low; animHigh = high; baseDirty = true;
+}
+
+for (let i = 0; i < lines.length; i++) {
+const target = shown[i] ? 1 : 0;
+if (Math.abs(target - seriesAlpha[i]) > 0.01) {
+seriesAlpha[i] += (target - seriesAlpha[i]) * kWindow;
+baseDirty = true;
+moving = true;
+} else if (seriesAlpha[i] !== target) {
+seriesAlpha[i] = target; baseDirty = true;
+}
+}
+
+for (let axis = 0; axis < 2; axis++) {
+for (let slot = 0; slot < 2; slot++) {
+const diff = targetScales[axis][slot] - currScales[axis][slot];
+const eps = Math.max(1e-4, Math.abs(targetScales[axis][slot]) * 0.0005);
+if (Math.abs(diff) > eps) {
+currScales[axis][slot] += diff * kWindow;
+baseDirty = true;
+moving = true;
+} else if (diff !== 0) {
+currScales[axis][slot] = targetScales[axis][slot];
+baseDirty = true;
+}
+}
+}
+
+const wantActive = !brush && (cursorActive || externalIndex != null);
+const targetAlpha = wantActive ? 1 : 0;
+if (Math.abs(targetAlpha - animAlpha) > 0.01) {
+animAlpha += (targetAlpha - animAlpha) * kAlpha;
+moving = true;
+} else if (animAlpha !== targetAlpha) {
+animAlpha = targetAlpha;
+}
+
+if (wantActive || animAlpha > 0.01) {
+const targetX = px(clamp(index, low, high));
+if (animX == null || reduce || animAlpha < 0.05) {
+animX = targetX;
+} else if (Math.abs(targetX - animX) > 0.5) {
+animX += (targetX - animX) * kCursor;
+moving = true;
+} else {
+animX = targetX;
+}
+const vis = lines.flatMap((line, i) => (shown[i] || seriesAlpha[i] > 0.15) ? [line] : []);
+if (vis.length === 1) {
+const v = vis[0].values[clamp(index, low, high)];
+if (Number.isFinite(v)) {
+const targetY = py(v, vis[0].axis || 0);
+if (animY == null || reduce || animAlpha < 0.05) animY = targetY;
+else if (Math.abs(targetY - animY) > 0.5) {
+animY += (targetY - animY) * kCursor;
+moving = true;
+} else animY = targetY;
+}
+} else {
+animY = null;
+}
+}
+
+renderNow();
+if (moving) rafId = requestAnimationFrame(stepFrame);
+else lastFrameTime = 0;
+}
+function kick() {
+if (!rafId) rafId = requestAnimationFrame(stepFrame);
+}
+function scrub(x, buzz = false) {
 const next = indexAt(x);
 if (buzz && next !== index) navigator.vibrate?.(8);
 index = next;
-cursor = { y: clamp(y, 18, height - 36) };
-schedule();
+cursorActive = true;
+syncChartCursor(host, next);
+kick();
 }
 function windowAt(nextLow, span) {
 const last = end - span;
 low = clamp(Math.round(nextLow), start, last);
 high = low + span;
 index = clamp(index, low, high);
-schedule();
+activeRangePreset = '';
+if (prefersReducedMotion()) { animLow = low; animHigh = high; }
+targetScales = computeTargetScales();
+if (prefersReducedMotion()) currScales = targetScales.map(s => [...s]);
+baseDirty = true;
+syncRangeUi();
+kick();
 }
 function zoom(span, anchor, fraction) {
-zoomWidth = clamp(span, Math.min(1, end - start), end - start);
+zoomWidth = clamp(span, Math.min(2, end - start), end - start);
 const next = Math.round(zoomWidth);
 windowAt(anchor - next * fraction, next);
 }
+
 plot.addEventListener('pointerdown', event => {
 if (event.pointerType !== 'mouse' || event.button !== 0) return;
 plot.focus({ preventScroll: true });
-drag = { x: event.clientX, low };
+const bounds = plot.getBoundingClientRect();
+const x = event.clientX - bounds.left;
+const isZoomed = low > start || high < end;
+drag = {
+startX: event.clientX,
+x,
+low,
+mode: (isZoomed && !event.shiftKey) ? 'pan' : 'pending-brush',
+anchorIndex: indexAt(x),
+moved: false,
+};
 plot.setPointerCapture(event.pointerId);
-scrub(event.offsetX, event.offsetY);
 });
 plot.addEventListener('pointermove', event => {
 if (event.pointerType !== 'mouse') return;
-if (drag && high - low < end - start) windowAt(drag.low - (event.clientX - drag.x) / width * step(), high - low);
-scrub(event.offsetX, event.offsetY);
+const bounds = plot.getBoundingClientRect();
+const x = event.clientX - bounds.left;
+if (drag) {
+const dx = event.clientX - drag.startX;
+if (Math.abs(dx) >= 5) drag.moved = true;
+if (drag.mode === 'pan' && drag.moved) {
+const span = high - low;
+const deltaIdx = -dx / Math.max(1, plotWidth()) * Math.max(1, span);
+windowAt(drag.low + deltaIdx, span);
+return;
+}
+if (drag.mode === 'pending-brush' && drag.moved) {
+drag.mode = 'brush';
+cursorActive = false;
+syncChartCursor(host, null);
+}
+if (drag.mode === 'brush') {
+brush = { a: drag.anchorIndex, b: indexAt(x), pinned: false };
+syncRangeUi();
+kick();
+return;
+}
+}
+if (!brush?.pinned) scrub(x);
+});
+plot.addEventListener('pointerup', event => {
+if (event.pointerType !== 'mouse' || !drag) return;
+const prev = drag;
+drag = null;
+if (prev.mode === 'brush' && brush) {
+if (brush.a === brush.b) brush = null;
+else brush.pinned = true;
+syncRangeUi();
+kick();
+return;
+}
+if (!prev.moved) {
+if (brush) { brush = null; syncRangeUi(); }
+scrub(prev.x);
+}
 });
 plot.addEventListener('lostpointercapture', () => { drag = null; });
-plot.addEventListener('pointerleave', () => { if (!touch) { cursor = null; schedule(); } });
+plot.addEventListener('pointerleave', () => {
+if (!touch && !drag) {
+cursorActive = false;
+syncChartCursor(host, null);
+kick();
+}
+});
+plot.addEventListener('dblclick', () => {
+if (brush || low > start || high < end) {
+brush = null;
+syncChartWindow('all', host);
+}
+});
 plot.addEventListener('keydown', event => {
-if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+if (event.key === 'Escape' && (brush || cursorActive)) {
+brush = null;
+cursorActive = false;
+syncChartCursor(host, null);
+syncRangeUi();
+kick();
+return;
+}
+if (event.altKey || event.ctrlKey || event.metaKey ||
 (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
 event.preventDefault();
-index = clamp(index + (event.key === 'ArrowLeft' ? -1 : 1), low, high);
-cursor = { y: height / 2 };
-schedule();
+const jump = event.shiftKey ? 5 : 1;
+index = clamp(index + (event.key === 'ArrowLeft' ? -jump : jump), low, high);
+cursorActive = true;
+brush = null;
+syncChartCursor(host, index);
+kick();
 });
 plot.addEventListener('wheel', event => {
-if (!event.ctrlKey || start === end) return;
+if (!(event.ctrlKey || event.metaKey) || start === end) return;
 event.preventDefault();
-const fraction = clamp(event.offsetX / width, 0, 1);
-zoom(zoomWidth * Math.exp(clamp(event.deltaY, -100, 100) * .009), low + step() * fraction, fraction);
+const bounds = plot.getBoundingClientRect();
+const fraction = clamp((event.clientX - bounds.left) / Math.max(1, width), 0, 1);
+zoom(zoomWidth * Math.exp(clamp(event.deltaY, -100, 100) * 0.009), low + (high - low) * fraction, fraction);
 }, { passive: false });
+
 const contact = finger => {
 const bounds = plot.getBoundingClientRect();
 return { x: finger.clientX - bounds.left, y: finger.clientY - bounds.top };
 };
 const pinch = fingers => {
 const a = contact(fingers[0]), b = contact(fingers[1]);
-return { fraction: clamp((a.x + b.x) / 2 / width, 0, 1), distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+return { fraction: clamp((a.x + b.x) / 2 / Math.max(1, width), 0, 1), distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
 };
 plot.addEventListener('touchstart', event => {
 clearTimeout(timer);
 if (event.touches.length === 2) {
 const gesture = pinch(event.touches);
-touch = { ...gesture, anchor: low + step() * gesture.fraction, span: step() };
-cursor = null;
+touch = { ...gesture, anchor: low + (high - low) * gesture.fraction, span: Math.max(1, high - low) };
+cursorActive = false;
+syncChartCursor(host, null);
 return;
 }
 if (event.touches.length !== 1) return;
-touch = { ...contact(event.touches[0]), low };
+const pt = contact(event.touches[0]);
+touch = { ...pt, low };
 timer = setTimeout(() => {
 if (!touch) return;
 touch.mode = 'scrub';
-scrub(touch.x, touch.y, true);
-}, 260);
+brush = null;
+scrub(touch.x, true);
+}, 120);
 }, { passive: true });
 plot.addEventListener('touchmove', event => {
 if (!touch) return;
@@ -666,26 +1498,27 @@ return;
 if (event.touches.length !== 1 || touch.distance) return;
 const { x, y } = contact(event.touches[0]);
 const dx = x - touch.x, dy = y - touch.y;
-if (!touch.mode && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+if (!touch.mode && Math.max(Math.abs(dx), Math.abs(dy)) >= 6) {
 clearTimeout(timer);
 touch.mode = Math.abs(dx) > Math.abs(dy) ? 'pan' : 'scroll';
 }
 if (touch.mode !== 'pan' && touch.mode !== 'scrub') return;
 if (event.cancelable) event.preventDefault();
-if (touch.mode === 'pan' && high - low < end - start) windowAt(touch.low - dx * step() / width, high - low);
-else scrub(x, y, true);
+if (touch.mode === 'pan' && high - low < end - start) windowAt(touch.low - dx * (high - low) / Math.max(1, width), high - low);
+else scrub(x, true);
 }, { passive: false });
 function release() {
 clearTimeout(timer);
 touch = null;
-cursor = null;
-schedule();
+cursorActive = false;
+syncChartCursor(host, null);
+kick();
 }
 plot.addEventListener('touchend', release);
 plot.addEventListener('touchcancel', release);
-const resize = new ResizeObserver(measureAndDraw);
+const resize = new ResizeObserver(() => measureAndDraw());
 resize.observe(plot);
-return { changeRange, measureAndDraw };
+return { changeRange, measureAndDraw, syncCursor, applyPreset };
 }
 function registerLine(id, lines, options = {}) {
 const host = document.getElementById(id);
@@ -696,12 +1529,19 @@ if (!chart) {
 chart = mountLineChart(host, lines, options);
 if (chart) {
 chart.changeRange(rangeFirst, rangeLast);
+if (activeRangePreset && activeRangePreset !== 'all') chart.applyPreset(activeRangePreset);
 chart.measureAndDraw();
+if (syncedHover && syncedHover.sourceHost !== host) chart.syncCursor(syncedHover.index);
 }
 }
 return chart;
 }
-lineCharts.set(host, { ensure, refresh: () => chart?.changeRange(rangeFirst, rangeLast) });
+lineCharts.set(host, {
+ensure,
+refresh: () => chart?.changeRange(rangeFirst, rangeLast),
+syncCursor: index => chart?.syncCursor(index),
+applyPreset: (preset, sourceHost) => { if (chart && (sourceHost || true)) chart.applyPreset(preset); },
+});
 if ('IntersectionObserver' in window) {
 const observer = new IntersectionObserver(([entry]) => {
 if (entry.isIntersecting) { ensure(); observer.disconnect(); }
@@ -723,8 +1563,8 @@ registerLine('chartMaster', [
 { name: '资产', values: perWan(data.a), unit: '万', color: '#5b5b5b', money: true, enabled: pageConfig.summary_series.asset },
 { name: '收益', values: data.p, unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
 { name: '收益率', values: data.r, unit: '%', color: LOSS, axis: 1, enabled: pageConfig.summary_series.roi }
-], { grid: true });
-registerLine('chartPosition', [{ name: '仓位', values: data.w, unit: '%', color: INK }], { padding: 10 });
+], { grid: true, ranges: true, signed: true });
+registerLine('chartPosition', [{ name: '仓位', values: data.w, unit: '%', color: INK }], { smartPadding: true });
 </script>
 <script>
 const featureLoads = new Map();
