@@ -209,12 +209,12 @@ https://rc.ymlog.cn/portfolio/
 URL="https://rc.ymlog.cn/portfolio/"
 curl -s -o /tmp/pf_check.html -w "%{http_code} %{size_download}B\n" --max-time 30 "$URL"
 grep -o "$(date +%Y-%m-%d) [0-9:]\{0,5\}" /tmp/pf_check.html | head -1
-grep -o '"total_pnl":[-0-9.]*' /tmp/pf_check.html | head -1
-grep -o '"total_pnl":[-0-9.]*' "{PROJECT}/portfolio_snapshots/$(date +%Y-%m-%d).json" | head -1
+grep -o '"total_pnl":[-0-9.]*' /tmp/pf_check.html | head -1                                  # 页面：紧凑无空格
+grep -o '"total_pnl": *[-0-9.]*' "{PROJECT}/portfolio_snapshots/$(date +%Y-%m-%d).json" | head -1   # JSON：冒号后有空格
 ```
 
-- 期望：HTTP 200；页面含当日快照时间（形如 `2026-12-23 06:02`）；页面 `total_pnl` 与当日快照 JSON 一致
-- ⚠️ 页面内 `total_pnl` 是紧凑 JSON（冒号后无空格，`"total_pnl":-75936.14`），不是 `": -`，正则要写成 `"total_pnl":[-0-9.]*`
+- 期望：HTTP 200；页面含当日快照时间（形如 `2026-12-23 06:02`）；页面 `total_pnl` 与当日快照 JSON 一致（两侧取到的数值相同，如 `-75936.14`）
+- ⚠️ 页面内 `total_pnl` 是紧凑 JSON（`"total_pnl":-75936.14`，冒号后**无**空格）；快照 JSON 里是 `"total_pnl": -75936.14`（冒号后**有**空格）——两个文件正则写法不同，写反了会匹配不到
 - ⚠️ 不要用硬编码日期正则（如 `2026-12-2[0-9]`），过几天就匹配不到
 - 额外确认资源：`curl -s -o /dev/null -w "%{http_code}" "$URL/img/trade-0d4ffa5bae55daa1.webp"` 应为 200
 
