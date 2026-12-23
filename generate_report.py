@@ -731,7 +731,7 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .ht-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}
 .ht-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .ht-detail-head b{font-weight:700;font-size:18px;color:var(--ink);}
-.ht-picture-preview{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;padding:2px;border:var(--ht-pic-border);background:var(--plate);color:var(--ink);cursor:pointer;border-radius:var(--ctrl-radius);transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out);}
+.ht-picture-preview{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;padding:2px;border:none;background:var(--plate);color:var(--ink);cursor:pointer;border-radius:var(--ctrl-radius);transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out);}
 .ht-picture-preview:hover{background:var(--ink);color:var(--plate);}
 .ht-picture-preview:active{transform:translateY(1px);}
 .ht-picture-preview svg{display:block;width:20px;height:20px;}
