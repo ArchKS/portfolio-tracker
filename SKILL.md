@@ -13,6 +13,7 @@ agent_created: true
 - tencent-docs 连接器已连接（或腾讯文档 Token）
 - westock-mcp 连接器已连接
 - `snapshot_live.py`、`generate_report.py`、`config.json`、`public/` 在 skill 目录中（`deploy/` 为旧目录，2026-10-26 起已弃用）
+- 部署到自有服务器：本机私钥 `~/.ssh/id_ed25519` 可免密 `root@47.101.79.104`（2026-12-23 实测可用）；服务器装有 rsync，Caddy 站点 `/var/www/portfolio` 对应 `https://rc.ymlog.cn/portfolio/`
 - 腾讯文档 file_id: `fGemVXqsvRGM`
 
 ## 执行步骤
@@ -166,51 +167,64 @@ mcp__westock-mcp__data_minute  {code: "hk09926", days: 1}
 "{PYTHON}" "{PROJECT}/generate_report.py"
 ```
 
-### 7. 部署
+### 7. 部署（自有服务器，2026-12-23 起）
 
-⚠️ **部署目录已切换为 `{PROJECT}/public`**（2026-10-26 迁移，为拿到可读固定域名；旧目录 `{PROJECT}/deploy` 已废弃，勿再用）：
+⚠️ **已切换为自有服务器部署**，`workbuddy_sites_deploy` 云端链路已移除（用户 2026-12-23 决定只推自有服务器）。
 
-```bash
-cp "{PROJECT}/report.html" "{PROJECT}/public/index.html"
-```
-
-调用 `workbuddy_sites_deploy`（旧名 `workbuddy_cloudstudio_deploy` 已废弃），参数：
-`action="deploy"`、`directory="{PROJECT}/public"`、`language="static"`、`appName="持仓快照"`、`domainPrefix="portfolio-snapshot"`、`userAskedToPublish=true`。
-
-**✅ 正式固定域名（长期唯一入口，勿再变更此目录）**：
-
-```
-https://portfolio-snapshot-31273.app.workbuddy.host/?sharecode=VN543KH6HH
-```
-
-- appId `wbapp_geOJMx8BzhjttfuGNNM9s7`；sandboxId `7b943eac6839457fa3ffc85b65107de4`；部署记录 `deployTargetId=213cad247a9a14cd`（= `sha256("/Users/zendu/.workbuddy/skills/portfolio-snapshot/public")[:16]`）。
-- **2026-10-26 实测：连续两次部署，域名与 sharecode 完全不变** → 可作长期固定链接。每次部署自动覆盖为最新内容。
-- ⚠️ **访问必须带 `?sharecode=VN543KH6HH`**：裸域名 `https://portfolio-snapshot-31273.app.workbuddy.host/` 返回 **403**；sharecode 错误同样 403。分享时必须连 sharecode 一起给。
-- ⚠️ **不要改 `public` 目录名、不要改 workspace 根目录**，否则 app 归属（由目录路径哈希决定）会变、域名跟着变。
-
-**域名两种形态（原理，2026-10-26 从 `~/.workbuddy/logs/sites/` 的 `artifactRelease.response` 解析确认）**：
-
-| 部署路径 | 触发条件 | 分到的域名 | 形式 | 裸域名 |
-|---|---|---|---|---|
-| `legacy-sandbox` | 部署目录**已有历史沙箱记录** | `https://<sandboxId 32位hex>.bj9.agentos-app.net` | 乱码 | **免 sharecode，200** |
-| `new-application` | 部署目录**全新**（无 `.genie`、首次部署） | `https://<domainPrefix>-<5位随机>.app.workbuddy.host` | **可读** | **需 sharecode，否则 403** |
-
-- 走哪条路由由「workspace 根目录下是否存在 `.<appId>.genie` 清单」+ 该目录是否有历史记录决定。`.genie` 文件由部署器在 **workspace 根目录**自动生成（`appId` / `name` / `localDir` / `appType` / `entryHtml`），**不要删**。
-- 工具返回的 `shareLink`：`new-application` 路径下**就是可读固定域名本身**（含 sharecode），稳定不变；`legacy-sandbox` 路径下是 uuid 随机域名（下次部署即失效）。
-- 旧 legacy 应用（`167b54fe….bj9.agentos-app.net`，免 sharecode）**仍然有效**，作为备用保留；但因目录 `deploy/` 已停用，它将不再随日常部署更新，内容会逐渐过期。
-
-部署后 curl 验证固定域名（`$(date +%Y-%m-%d)` 动态取当日，同时用当日快照 `total_pnl` 二次校验，两个值都命中才确认内容已上线）。⚠️ **必须带 `?sharecode=`**，否则 403：
+**部署方式**：一条命令完成（内部 `cp report.html public/index.html` + `rsync`）：
 
 ```bash
-FIXED="https://portfolio-snapshot-31273.app.workbuddy.host/?sharecode=VN543KH6HH"   # 可读固定域名
-curl -s -o /tmp/pf_check.html -w "%{http_code} $FIXED\n" --max-time 40 "$FIXED"
-grep -o "$(date +%Y-%m-%d) [0-9:]*" /tmp/pf_check.html | head -1
-grep -o "$(grep -o '\"total_pnl\": [-0-9.]*' "{PROJECT}/portfolio_snapshots/$(date +%Y-%m-%d).json" | grep -o '[-0-9.]*')" /tmp/pf_check.html | head -1
+bash "{PROJECT}/deploy_rsync.sh"
 ```
 
-⚠️ **不要用硬编码日期正则**（如 `2026-09-1[0-9]`），过几天就匹配不到。
+脚本 `{PROJECT}/deploy_rsync.sh` 做的事：
+- `cp report.html public/index.html`
+- `rsync -rltz --delete` 推送 `public/` → `root@47.101.79.104:/var/www/portfolio/`
+  （`-rltz` 不带 `-p`：远端按 umask 生成 644/755，保证 caddy 用户可读）
+- SSH 密钥 `~/.ssh/id_ed25519`（注释 `collection-deploy`，免密 root 登录，2026-12-23 实测可用）
 
-历史故障（**已恢复，仅留档**）：2026-09-14 起该工具曾长期返回"应用预留域名 portfolio-snapshot-*.app.workbuddy.host 未绑定到本次发布环境"。该故障已结束，且 2026-10-26 起改用全新目录走 `new-application` 路径，已稳定拿到可读固定域名，勿再套用旧流程。
+**✅ 正式入口（长期唯一链接，每次部署自动覆盖为最新）**：
+
+```
+https://rc.ymlog.cn/portfolio/
+```
+
+- 服务器：阿里云 `47.101.79.104`（Alibaba Cloud Linux 3），Caddy 2 反代，`/etc/caddy/Caddyfile` 中 `(site_static)` 片段内挂载：
+  ```caddyfile
+  handle /portfolio {
+      redir * /portfolio/ permanent
+  }
+  handle_path /portfolio/* {
+      root * /var/www/portfolio
+      file_server
+  }
+  ```
+- `handle_path` 会自动剥离 `/portfolio` 前缀，页面内 `./img/...`、`./assets/...` 相对引用无需改动
+- ⚠️ **不要改 `/var/www/portfolio` 这个目录名**，否则要同步改 Caddyfile
+- ⚠️ 该服务器上同时跑着 `rc.ymlog.cn` 的 collection 站（根目录 `/var/www/collection`），改 Caddyfile 前先 `cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.$(date +%Y%m%d%H%M)`，改完必须 `caddy validate` 再 `caddy reload`，勿用 restart 以免中断其他站点
+
+**部署后验证**（必须做，两个值都命中才确认上线）：
+
+```bash
+URL="https://rc.ymlog.cn/portfolio/"
+curl -s -o /tmp/pf_check.html -w "%{http_code} %{size_download}B\n" --max-time 30 "$URL"
+grep -o "$(date +%Y-%m-%d) [0-9:]\{0,5\}" /tmp/pf_check.html | head -1
+grep -o '"total_pnl":[-0-9.]*' /tmp/pf_check.html | head -1
+grep -o '"total_pnl":[-0-9.]*' "{PROJECT}/portfolio_snapshots/$(date +%Y-%m-%d).json" | head -1
+```
+
+- 期望：HTTP 200；页面含当日快照时间（形如 `2026-12-23 06:02`）；页面 `total_pnl` 与当日快照 JSON 一致
+- ⚠️ 页面内 `total_pnl` 是紧凑 JSON（冒号后无空格，`"total_pnl":-75936.14`），不是 `": -`，正则要写成 `"total_pnl":[-0-9.]*`
+- ⚠️ 不要用硬编码日期正则（如 `2026-12-2[0-9]`），过几天就匹配不到
+- 额外确认资源：`curl -s -o /dev/null -w "%{http_code}" "$URL/img/trade-0d4ffa5bae55daa1.webp"` 应为 200
+
+**本机 DNS 注意事项**：本机走了 DNS 劫持（`rc.ymlog.cn` 解析到 `198.18.0.x`），`curl` 若被劫持需加 `--resolve rc.ymlog.cn:443:47.101.79.104`；服务器自身解析正常（`rc.ymlog.cn → 47.101.79.104`，HTTPS 200）。
+
+**历史（仅留档，勿再用）**：
+- 旧云端固定域名 `https://portfolio-snapshot-31273.app.workbuddy.host/?sharecode=VN543KH6HH`（`public/` 目录、appId `wbapp_geOJMx8BzhjttfuGNNM9s7`），2026-10-26 起用、2026-12-23 停用
+- 更早的 `deploy/` 目录 legacy 沙箱 `167b54fe….bj9.agentos-app.net`，2026-10-26 弃用
+- 云端工具历史故障：2026-09-14~10-19 报"预留域名未绑定"，已结束
+
 
 ### 8. 报告结果
 
@@ -218,7 +232,7 @@ grep -o "$(grep -o '\"total_pnl\": [-0-9.]*' "{PROJECT}/portfolio_snapshots/$(da
 - 持仓收益（金额+百分比）
 - 总收益（total_pnl，自算）、总收益率（total_roi，自算，两位小数）
 - 基准对比（沪深300/纳斯达克 YTD + CAGR，若 config 中 show=true）
-- 公网链接（固定域名 `https://portfolio-snapshot-31273.app.workbuddy.host/?sharecode=VN543KH6HH`，含 sharecode）
+- 公网链接（自有服务器固定链接 `https://rc.ymlog.cn/portfolio/`，每次部署自动覆盖）
 - Git commit hash（步骤 10）
 
 **计算公式**（snapshot_live.py 内部）：
@@ -361,7 +375,8 @@ SSE 包一层：先 `re.search(r'data: (\{.*\})', text, re.S)` 取 JSON-RPC 信�
 | `generate_report.py` | 快照JSON → HTML报告（isNote处理无成本价持仓；持仓明细末尾追加"现金"行，显示投入/当前/仓位占比，收益和收益率为"—"；仓位占比负数正常显示） |
 | `config.json` | 控制页面模块显隐；annual_returns_history 历史收益；annual_returns_benchmarks 基准对比(沪深300/纳斯达克) |
 | `portfolio_snapshots/*.json` | 每日快照存档 |
-| `public/index.html` | 部署用 HTML（`public/` = 当前部署目录，绑定可读固定域名） |
+| `public/index.html` | 部署用 HTML（`public/` = 当前部署目录，rsync 推送到自有服务器 `/var/www/portfolio`） |
+| `deploy_rsync.sh` | 部署脚本：`cp report.html public/index.html` + `rsync` 到 `root@47.101.79.104:/var/www/portfolio/`；入口 `https://rc.ymlog.cn/portfolio/` |
 | ~~`deploy/index.html`~~ | ~~旧部署目录~~ **2026-10-26 起已弃用**，勿再向其部署 |
 
 ## 异常处理
