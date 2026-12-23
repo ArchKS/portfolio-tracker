@@ -13,7 +13,7 @@ agent_created: true
 - tencent-docs 连接器已连接（或腾讯文档 Token）
 - westock-mcp 连接器已连接
 - `snapshot_live.py`、`generate_report.py`、`config.json`、`public/` 在 skill 目录中（`deploy/` 为旧目录，2026-10-26 起已弃用）
-- 部署到自有服务器：本机私钥 `~/.ssh/id_ed25519` 可免密 `root@47.101.79.104`（2026-12-23 实测可用）；服务器装有 rsync，Caddy 站点 `/var/www/portfolio` 对应 `https://rc.ymlog.cn/portfolio/`
+- 部署到自有服务器：本机私钥 `~/.ssh/id_ed25519` 可免密 `root@47.101.79.104`（2026-12-23 实测可用）；服务器装有 rsync，Caddy 站点 `/var/www/stock` 对应 `https://rc.ymlog.cn/stock/`
 - 腾讯文档 file_id: `fGemVXqsvRGM`
 
 ## 执行步骤
@@ -179,34 +179,44 @@ bash "{PROJECT}/deploy_rsync.sh"
 
 脚本 `{PROJECT}/deploy_rsync.sh` 做的事：
 - `cp report.html public/index.html`
-- `rsync -rltz --delete` 推送 `public/` → `root@47.101.79.104:/var/www/portfolio/`
+- `rsync -rltz --delete` 推送 `public/` → `root@47.101.79.104:/var/www/stock/`
   （`-rltz` 不带 `-p`：远端按 umask 生成 644/755，保证 caddy 用户可读）
 - SSH 密钥 `~/.ssh/id_ed25519`（注释 `collection-deploy`，免密 root 登录，2026-12-23 实测可用）
 
 **✅ 正式入口（长期唯一链接，每次部署自动覆盖为最新）**：
 
 ```
-https://rc.ymlog.cn/portfolio/
+https://rc.ymlog.cn/stock/
 ```
 
 - 服务器：阿里云 `47.101.79.104`（Alibaba Cloud Linux 3），Caddy 2 反代，`/etc/caddy/Caddyfile` 中 `(site_static)` 片段内挂载：
   ```caddyfile
+  # 主入口
+  handle /stock {
+      redir * /stock/ permanent
+  }
+  handle_path /stock/* {
+      root * /var/www/stock
+      file_server
+  }
+  # 旧链接兼容：/portfolio 与 /portfolio/* 都能打开
   handle /portfolio {
-      redir * /portfolio/ permanent
+      redir * /stock/ permanent
   }
   handle_path /portfolio/* {
-      root * /var/www/portfolio
+      root * /var/www/stock
       file_server
   }
   ```
-- `handle_path` 会自动剥离 `/portfolio` 前缀，页面内 `./img/...`、`./assets/...` 相对引用无需改动
-- ⚠️ **不要改 `/var/www/portfolio` 这个目录名**，否则要同步改 Caddyfile
+- `handle_path` 会自动剥离前缀（`/stock`），页面内 `./img/...`、`./assets/...` 相对引用无需改动
+- ⚠️ **不要改 `/var/www/stock` 这个目录名**，否则要同步改 Caddyfile
 - ⚠️ 该服务器上同时跑着 `rc.ymlog.cn` 的 collection 站（根目录 `/var/www/collection`），改 Caddyfile 前先 `cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.$(date +%Y%m%d%H%M)`，改完必须 `caddy validate` 再 `caddy reload`，勿用 restart 以免中断其他站点
+- ⚠️ Caddy 的 `redir` 里不能靠 `{uri}` 拼子路径（2026-12-23 实测 `redir /stock{uri} permanent` 不生效），旧子路径兼容要用 `handle_path` 直接 `file_server`
 
 **部署后验证**（必须做，两个值都命中才确认上线）：
 
 ```bash
-URL="https://rc.ymlog.cn/portfolio/"
+URL="https://rc.ymlog.cn/stock/"
 curl -s -o /tmp/pf_check.html -w "%{http_code} %{size_download}B\n" --max-time 30 "$URL"
 grep -o "$(date +%Y-%m-%d) [0-9:]\{0,5\}" /tmp/pf_check.html | head -1
 grep -o '"total_pnl":[-0-9.]*' /tmp/pf_check.html | head -1                                  # 页面：紧凑无空格
@@ -225,14 +235,13 @@ grep -o '"total_pnl": *[-0-9.]*' "{PROJECT}/portfolio_snapshots/$(date +%Y-%m-%d
 - 更早的 `deploy/` 目录 legacy 沙箱 `167b54fe….bj9.agentos-app.net`，2026-10-26 弃用
 - 云端工具历史故障：2026-09-14~10-19 报"预留域名未绑定"，已结束
 
-
 ### 8. 报告结果
 
 - 持仓数量、投入总额、当前市值
 - 持仓收益（金额+百分比）
 - 总收益（total_pnl，自算）、总收益率（total_roi，自算，两位小数）
 - 基准对比（沪深300/纳斯达克 YTD + CAGR，若 config 中 show=true）
-- 公网链接（自有服务器固定链接 `https://rc.ymlog.cn/portfolio/`，每次部署自动覆盖）
+- 公网链接（自有服务器固定链接 `https://rc.ymlog.cn/stock/`，每次部署自动覆盖）
 - Git commit hash（步骤 10）
 
 **计算公式**（snapshot_live.py 内部）：
@@ -375,8 +384,8 @@ SSE 包一层：先 `re.search(r'data: (\{.*\})', text, re.S)` 取 JSON-RPC 信�
 | `generate_report.py` | 快照JSON → HTML报告（isNote处理无成本价持仓；持仓明细末尾追加"现金"行，显示投入/当前/仓位占比，收益和收益率为"—"；仓位占比负数正常显示） |
 | `config.json` | 控制页面模块显隐；annual_returns_history 历史收益；annual_returns_benchmarks 基准对比(沪深300/纳斯达克) |
 | `portfolio_snapshots/*.json` | 每日快照存档 |
-| `public/index.html` | 部署用 HTML（`public/` = 当前部署目录，rsync 推送到自有服务器 `/var/www/portfolio`） |
-| `deploy_rsync.sh` | 部署脚本：`cp report.html public/index.html` + `rsync` 到 `root@47.101.79.104:/var/www/portfolio/`；入口 `https://rc.ymlog.cn/portfolio/` |
+| `public/index.html` | 部署用 HTML（`public/` = 当前部署目录，rsync 推送到自有服务器 `/var/www/stock`） |
+| `deploy_rsync.sh` | 部署脚本：`cp report.html public/index.html` + `rsync` 到 `root@47.101.79.104:/var/www/stock/`；入口 `https://rc.ymlog.cn/stock/` |
 | ~~`deploy/index.html`~~ | ~~旧部署目录~~ **2026-10-26 起已弃用**，勿再向其部署 |
 
 ## 异常处理

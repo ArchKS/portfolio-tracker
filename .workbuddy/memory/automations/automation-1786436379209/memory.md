@@ -1,8 +1,8 @@
 # Automation memory: automation-1786436379209（每日持仓快照 16:10 档）
 
-> ⚠️ **2026-12-23 起部署方式变更**：不再调用 `workbuddy_sites_deploy`（云端已停用）。改为执行 `bash ~/.workbuddy/skills/portfolio-snapshot/deploy_rsync.sh`（rsync 到 root@47.101.79.104:/var/www/portfolio/）。
-> 入口固定为 **https://rc.ymlog.cn/portfolio/**，报告结果时一律用此链接。下方历史记录里的 workbuddy.host 链接与 verified=true 描述均已过期，仅作留档。
-> 验证：curl 需带 `--resolve rc.ymlog.cn:443:47.101.79.104`（本机 DNS 被劫持）；页面正则为 `"total_pnl":[-0-9.]*`（无空格）。
+> ⚠️ **2026-12-23 起部署方式变更**：不再调用 `workbuddy_sites_deploy`（云端已停用）。改为执行 `bash ~/.workbuddy/skills/portfolio-snapshot/deploy_rsync.sh`（rsync 到 root@47.101.79.104:/var/www/stock/）。
+> 入口固定为 **https://rc.ymlog.cn/stock/**，报告结果时一律用此链接。下方历史记录里的 workbuddy.host 链接与 verified=true 描述均已过期，仅作留档。
+> 旧链接兼容：`/portfolio` 301 到 `/stock/`，`/portfolio/*` 直接同目录提供（不跳转）。验证：curl 需带 `--resolve rc.ymlog.cn:443:47.101.79.104`（本机 DNS 被劫持）；页面正则为 `"total_pnl":[-0-9.]*`（无空格）。
 
 
 ## 2026-12-22 16:31 执行记录 — ✅ 一次跑通（周二港股收盘档，8 只持仓，总收益率 -3.32%，较晨档 -1.53% 再回落 1.79pct）
