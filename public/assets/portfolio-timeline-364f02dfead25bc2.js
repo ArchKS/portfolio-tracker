@@ -9,27 +9,8 @@ if (event.target === pictureDialog) pictureDialog.close();
 const annualFormat = new Intl.NumberFormat('zh-CN', {
 style: 'percent', minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
 });
-let previewReady = !('IntersectionObserver' in window);
-let thumbnail = null;
-root.addEventListener('timelineexport', () => {
-const image = detail.querySelector('.ht-picture-preview img');
-if (image) {
-image.loading = 'eager';
-thumbnail?.();
-}
-});
-if (!previewReady) {
-const observer = new IntersectionObserver(([entry]) => {
-if (!entry.isIntersecting) return;
-previewReady = true;
-thumbnail?.();
-observer.disconnect();
-}, { rootMargin: '160px' });
-observer.observe(detail);
-}
 let initialized = false;
 function select(index, animate = false) {
-thumbnail = null;
 const row = rows[index];
 root.querySelectorAll('.ht-row').forEach(button => {
 button.setAttribute('aria-pressed', String(Number(button.dataset.holding) === index));
@@ -46,17 +27,8 @@ if (row.picture) {
 const preview = document.createElement('button');
 preview.type = 'button';
 preview.className = 'ht-picture-preview';
-preview.setAttribute('aria-label', '放大' + row.name + '买卖交易图');
-const image = document.createElement('img');
-image.alt = '';
-image.addEventListener('error', () => preview.remove(), { once: true });
-image.loading = 'lazy';
-image.decoding = 'async';
-thumbnail = () => {
-if (!image.hasAttribute('src')) image.src = portfolioAssetUrl('img/' + row.picture.thumb);
-};
-if (previewReady) thumbnail();
-preview.append(image);
+preview.setAttribute('aria-label', '查看' + row.name + '买卖交易图');
+preview.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.2" cy="9.2" r="2.1" fill="currentColor"/><polygon points="4.5,18.2 9.4,11.6 13.1,15.6 15.6,12.8 19.5,18.2" fill="currentColor"/></svg>';
 preview.addEventListener('click', () => {
 const fullImage = pictureDialog.querySelector('img');
 fullImage.alt = row.name + '买卖交易图';

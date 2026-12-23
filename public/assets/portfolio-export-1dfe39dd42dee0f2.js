@@ -23,7 +23,7 @@ const renderScale = 2;
 const canvas = await capture(element, {
 scale: renderScale,
 useCORS: true,
-backgroundColor: '#ffffff',
+backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--plate').trim() || '#fdfdfb',
 windowWidth: Math.max(document.documentElement.clientWidth, element.scrollWidth),
 async onclone(clonedDocument, clonedElement) {
 if (location.protocol === 'file:') {

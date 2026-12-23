@@ -59,10 +59,10 @@ group.prepend(pill);
 group.classList.add('has-pill');
 togglePills.push([group, pill]);
 });
-function syncTogglePills() {
+function syncTogglePills(instant = false) {
 togglePills.forEach(([group, pill]) => {
 const active = group.querySelector('button.active');
-if (active && typeof positionPill === 'function') positionPill(group, pill, active);
+if (active && typeof positionPill === 'function') positionPill(group, pill, active, instant);
 });
 }
 function animateGrid(direction) {
@@ -209,9 +209,9 @@ if (cell && !cell.disabled) { selected = cell.dataset.date; renderDetail(true); 
 });
 reset();
 if (moneyVisible || rangeFirst !== rawData.first || rangeLast !== rawData.last) render(0);
-else requestAnimationFrame(syncTogglePills);
+else requestAnimationFrame(() => syncTogglePills(true));
 if ('ResizeObserver' in window) {
-new ResizeObserver(syncTogglePills).observe(calendarSection);
+new ResizeObserver(() => syncTogglePills(true)).observe(calendarSection);
 }
 updateCalendar = reason => {
 if (reason === 'range') {

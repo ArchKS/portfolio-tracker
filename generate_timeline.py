@@ -60,7 +60,7 @@ def _lerp_color(start, end, amount):
 
 # ai coding: 兼容 SVG 导出也统一深红盈利深绿亏损零值灰色 2026/11/06: 18:31
 def annualized_color(value, half):
-    return "#9f2d36" if value > 0 else "#236449" if value < 0 else "#656565"
+    return "#d62828" if value > 0 else "#0f766e" if value < 0 else "#5c5852"
 
 
 def compute_row(trade, settings, as_of):
@@ -466,7 +466,6 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
     if any(row["picture"] for row in rows):
         html.append(
             '<dialog class="ht-picture-dialog" aria-label="买卖交易图">'
-            '<form method="dialog"><button type="submit" aria-label="关闭买卖交易图" autofocus>×</button></form>'
             '<img alt=""></dialog>'
         )
     html.append('</div>')
@@ -488,28 +487,8 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
   const annualFormat = new Intl.NumberFormat('zh-CN', {
     style: 'percent', minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
   });
-  // ai coding: 预览图片按视口或导出需求加载，切换标的时丢弃旧缩略图 2026/12/21: 09:36
-  let previewReady = !('IntersectionObserver' in window);
-  let thumbnail = null;
-  root.addEventListener('timelineexport', () => {
-    const image = detail.querySelector('.ht-picture-preview img');
-    if (image) {
-      image.loading = 'eager';
-      thumbnail?.();
-    }
-  });
-  if (!previewReady) {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      previewReady = true;
-      thumbnail?.();
-      observer.disconnect();
-    }, { rootMargin: '160px' });
-    observer.observe(detail);
-  }
   let initialized = false;
   function select(index, animate = false) {
-    thumbnail = null;
     const row = rows[index];
     root.querySelectorAll('.ht-row').forEach(button => {
       button.setAttribute('aria-pressed', String(Number(button.dataset.holding) === index));
@@ -523,22 +502,13 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
     dates.textContent = row.interval;
     // ai coding: 按指定顺序展示八项指标，年化取两位有效数字，未清仓状态在标题显示 2026/12/17: 16:08
     header.append(name, dates);
-    // ai coding: 时间线接近视口后加载当前缩略图，打开弹窗时才请求高清图 2026/12/21: 09:29
+    // ai coding: 使用内联图片图标按钮，点击后弹出完整买卖交易图，点击外侧空白关闭 2026/12/23: 17:23
     if (row.picture) {
       const preview = document.createElement('button');
       preview.type = 'button';
       preview.className = 'ht-picture-preview';
-      preview.setAttribute('aria-label', '放大' + row.name + '买卖交易图');
-      const image = document.createElement('img');
-      image.alt = '';
-      image.addEventListener('error', () => preview.remove(), { once: true });
-      image.loading = 'lazy';
-      image.decoding = 'async';
-      thumbnail = () => {
-        if (!image.hasAttribute('src')) image.src = portfolioAssetUrl('img/' + row.picture.thumb);
-      };
-      if (previewReady) thumbnail();
-      preview.append(image);
+      preview.setAttribute('aria-label', '查看' + row.name + '买卖交易图');
+      preview.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.2" cy="9.2" r="2.1" fill="currentColor"/><polygon points="4.5,18.2 9.4,11.6 13.1,15.6 15.6,12.8 19.5,18.2" fill="currentColor"/></svg>';
       preview.addEventListener('click', () => {
         const fullImage = pictureDialog.querySelector('img');
         fullImage.alt = row.name + '买卖交易图';

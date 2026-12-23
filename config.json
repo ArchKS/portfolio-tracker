@@ -15,7 +15,7 @@
     "annual_returns": true
   },
   "theme": "warm_gray",
-  "_theme_comment": "soft_shadow=纯白柔影；warm_gray=暖灰纸感；plain=原始无框白底。修改后运行 python3 generate_report.py",
+  "_theme_comment": "可选主题：terrazzo = 建筑台账（默认，米白底+2px粗墨框+硬阴影）；  warm_gray = 原版暖灰纸感（保留最初风格）； grid =瑞士群青（冷白无框平色块+群青蓝概览）； terminal =暗黑终端（深绿黑荧光等宽）；noir_gold=黑金私行（曜石黑+香槟金+衬线标题）；newsprint=金融大报（泛黄报刊+双横线+衬线铅字） ； blueprint =蓝图工程（深靛蓝+坐标方格+青白虚线）；另有兼容项 soft_shadow / plain。修改后运行 python3 generate_report.py",
   "page_width": {
     "desktop": 1280,
     "mobile": 780
