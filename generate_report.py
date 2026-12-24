@@ -925,8 +925,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 :root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) .cal-nav-btn:hover{background:var(--sticker-pink);color:#161616;border-color:var(--sticker-pink);}
 :root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #page>.section:not(#section-overview)>.section-head{padding-bottom:8px;margin-bottom:0;}
 :root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #page>.section:not(#section-overview)>:not(.section-head){padding-top:8px;margin-top:0;}
-:root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #page>.section:is([data-section="holdings"],[data-section="annual_returns"])>.section-head{border-bottom:0;padding-bottom:0;margin-bottom:8px;}
-:root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #page>.section:is([data-section="holdings"],[data-section="annual_returns"])>:not(.section-head){padding-top:0;margin-top:0;}
+:root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #page>.section:not(#section-overview):is([data-section="holdings"],[data-section="annual_returns"])>.section-head{border-bottom:0;padding-bottom:0;margin-bottom:8px;}
+:root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #page>.section:not(#section-overview):is([data-section="holdings"],[data-section="annual_returns"])>:not(.section-head){padding-top:0;margin-top:0;}
 :root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #portfolioAllocation .bar{border-radius:6px;overflow:hidden;border:1px solid var(--sticker-ink);gap:0;}
 :root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #portfolioAllocation .market-segments{border-right:2px solid var(--sticker-ink);}
 :root:is([data-theme="sticker_pop"],[data-theme="sticker_light"]) #portfolioAllocation .market-segments:last-child{border-right:0;}
@@ -1190,7 +1190,10 @@ tbody tr.summary-row td{border-top:var(--table-head-rule);border-bottom:0;}
 @media(max-width:480px){#annualReturnsTable{table-layout:auto;font-size:11px;}#annualReturnsTable thead th{font-size:11px;}#annualReturnsTable th,#annualReturnsTable td{padding-left:3px;padding-right:3px;}#annualReturnsTable tfoot td{padding-left:3px!important;padding-right:3px!important;}}
 
 /* ── Calendar (Square Specification Grid) ── */
-.cal-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+.cal-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;margin-bottom:0;flex-wrap:nowrap;flex-shrink:0;}
+.section[data-section="calendar"]>.section-head{flex-wrap:nowrap;}
+.section[data-section="calendar"]>.section-head h2{white-space:nowrap;flex-shrink:0;}
+.section[data-section="calendar"] .cal-btn,.section[data-section="calendar"] .cal-metric-btn{padding:5px 11px;min-height:28px;white-space:nowrap;}
 .cal-toggles{position:relative;display:inline-flex;gap:0;padding:0;border:var(--ctrl-border);border-radius:var(--ctrl-radius);background:var(--surface-control);}
 .cal-toggle-pill{position:absolute;top:0;bottom:0;left:0;width:44px;border-radius:var(--ctrl-radius);background:var(--ctrl-active-bg);box-shadow:var(--shadow-pill);pointer-events:none;transform-origin:left center;transition:transform var(--dur-short) var(--ease-out);}
 .cal-btn,.cal-metric-btn{position:relative;z-index:1;border:0;border-right:var(--ctrl-divider);border-radius:var(--ctrl-radius);background:transparent;padding:7px 14px;font-size:12px;font-weight:500;font-family:inherit;color:var(--ink-2);cursor:pointer;transition:color var(--dur-short) var(--ease-out),background-color var(--dur-micro) var(--ease-out);}
@@ -1223,8 +1226,9 @@ tbody tr.summary-row td{border-top:var(--table-head-rule);border-bottom:0;}
 .cal-detail-date{color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .cal-detail-values{display:flex;gap:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
 @media(max-width:600px){
-  .cal-controls{gap:8px;}
-  .cal-btn,.cal-metric-btn{padding:10px 10px;min-height:42px;}
+  .cal-controls{gap:6px;}
+  .section[data-section="calendar"]>.section-head{gap:6px;flex-wrap:nowrap;}
+  .section[data-section="calendar"] .cal-btn,.section[data-section="calendar"] .cal-metric-btn{padding:4px 8px;min-height:28px;font-size:11px;}
   .cal-nav-btn{width:42px;height:42px;}
   .cal-cell{height:60px;}
   .cal-cell .day-value{font-size:11px;}
@@ -1567,16 +1571,16 @@ __COMPONENT_STYLES__
   <div class="section-head">
     <span class="idx">10</span>
     <h2>盈亏日历</h2>
-  </div>
-  <!-- ai coding: 首帧输出收益率遮罩态和当前月历，交互按需切换 2026/12/21: 09:32 -->
-  <div class="cal-controls">
-    <div class="cal-toggles" role="group" aria-label="日月视图">
-      <button type="button" class="cal-btn active" data-view="day" aria-pressed="true">日</button>
-      <button type="button" class="cal-btn" data-view="month" aria-pressed="false">月</button>
-    </div>
-    <div class="cal-toggles" role="group" aria-label="盈亏指标">
-      <button type="button" class="cal-metric-btn" data-metric="amt" aria-pressed="false">盈亏金额</button>
-      <button type="button" class="cal-metric-btn active" data-metric="pct" aria-pressed="true">收益率</button>
+    <!-- ai coding: 首帧输出收益率遮罩态和当前月历，交互按需切换 2026/12/21: 09:32 -->
+    <div class="cal-controls">
+      <div class="cal-toggles" role="group" aria-label="日月视图">
+        <button type="button" class="cal-btn active" data-view="day" aria-pressed="true">日</button>
+        <button type="button" class="cal-btn" data-view="month" aria-pressed="false">月</button>
+      </div>
+      <div class="cal-toggles" role="group" aria-label="盈亏指标">
+        <button type="button" class="cal-metric-btn" data-metric="amt" aria-pressed="false">盈亏金额</button>
+        <button type="button" class="cal-metric-btn active" data-metric="pct" aria-pressed="true">收益率</button>
+      </div>
     </div>
   </div>
   <div class="cal-nav">
