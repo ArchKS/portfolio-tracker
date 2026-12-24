@@ -14,8 +14,8 @@
     "timeline": true,
     "annual_returns": true
   },
-  "theme": "sticker_pop",
-  "_theme_comment": "可选主题： sticker_pop = 贴纸波普（粉框炭底+白条顶栏+撞色斜贴纸KPI+彩贴编号）； terrazzo = 建筑台账； plain = 极简纯白无框； cobalt = 切角键帽； furrow = 田野手账； pure_ledger = 机构年报； warm_gray = 原版暖灰纸感； grid = 瑞士群青； terminal = 暗黑终端； noir_gold = 黑金私行； newsprint = 金融大报； blueprint = 蓝图工程；另有兼容项 soft_shadow。修改后运行 python3 generate_report.py",
+  "theme": "sticker_light",
+  "_theme_comment": "可选主题： sticker_pop = 贴纸波普（无外框炭黑底+白条顶栏+撞色斜贴纸KPI+彩贴编号）； sticker_light = 贴纸波普白底版（纯白底+浅色顶条+粉标+撞色斜贴纸）； terrazzo = 建筑台账； plain = 极简纯白无框； cobalt = 切角键帽； furrow = 田野手账； pure_ledger = 机构年报； warm_gray = 原版暖灰纸感； grid = 瑞士群青； terminal = 暗黑终端； noir_gold = 黑金私行； newsprint = 金融大报； blueprint = 蓝图工程；另有兼容项 soft_shadow。修改后运行 python3 generate_report.py",
   "page_width": {
     "desktop": 1280,
     "mobile": 780
