@@ -186,7 +186,7 @@ def parse_holdings(csv_text):
     regions = {}
     past_total = False
 
-    LABELS = {"年初":"year_start","工资结余":"salary_surplus","基数":"base",
+    LABELS = {"年初":"year_start","工资结余":"salary_surplus","新增投入":"salary_surplus","基数":"base",
               "收益":"total_pnl","收益率":"total_roi"}
 
     for i in range(header_idx+1, len(rows)):
