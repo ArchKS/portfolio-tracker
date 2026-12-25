@@ -4,7 +4,7 @@ const calTitle = document.getElementById('calTitle');
 const calDetail = document.getElementById('calDetail');
 const calendarSection = calGrid.closest('.section');
 let view = 'day', metric = moneyVisible ? 'amt' : 'pct';
-let year, month, selected, pnlMap, monthMap;
+let year, month, selected, pnlMap, monthMap, snapshotDays;
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}` + (d ? `-${String(d).padStart(2, '0')}` : '');
 const moneyFormat = new Intl.NumberFormat('zh-CN', {
 minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
@@ -12,6 +12,7 @@ minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
 function reset() {
 pnlMap = {};
 monthMap = {};
+snapshotDays = new Set(data.d.slice(rangeFirst, rangeLast + 1));
 const lastOfMonth = {};
 for (let i = rangeFirst; i <= rangeLast; i++) {
 const day = data.d[i], monthKey = day.slice(0, 7);
@@ -28,7 +29,6 @@ value.pct = total > 0 ? value.amt / total * 100 : null;
 year = Number(latestDate.slice(0, 4));
 month = Number(latestDate.slice(5, 7)) - 1;
 selected = latestDate;
-if (!pnlMap[selected]) selectVisibleDate();
 }
 function formatCalendarAmount(value) {
 const useWan = Math.abs(value) >= 10000;
@@ -43,6 +43,158 @@ if (className) element.className = className;
 if (text !== undefined) element.textContent = text;
 return element;
 };
+const snapshotDialog = document.getElementById('calSnapshotDialog');
+const snapshotDate = document.getElementById('calSnapshotDate');
+const snapshotContent = document.getElementById('calSnapshotContent');
+const snapshotPositions = document.getElementById('calSnapshotPositions');
+const snapshotSummary = document.getElementById('calSnapshotSummary');
+const snapshotMoneyColumns = new Set([3, 4, 8, 9, 10]);
+const snapshotColors = [
+[0, [152, 215, 183]], [0.00105, [152, 213, 182]], [0.01215, [154, 213, 182]], [0.06613, [159, 211, 181]],
+[0.07488, [159, 210, 178]], [0.07846, [160, 210, 178]], [0.15541, [167, 205, 176]], [1, [255, 156, 154]],
+];
+function snapshotColor(rate, minRate, maxRate) {
+const fraction = (rate - minRate) / (maxRate - minRate || 1);
+const upper = Math.max(1, snapshotColors.findIndex(([stop]) => stop >= fraction));
+const [low, lowColor] = snapshotColors[upper - 1];
+const [high, highColor] = snapshotColors[upper];
+const progress = (fraction - low) / (high - low);
+const channels = lowColor.map((channel, index) => Math.round(channel + (highColor[index] - channel) * progress));
+return `rgb(${channels.join(', ')})`;
+}
+function snapshotCell(text, { tag = 'td', masked = false } = {}) {
+const cell = make(tag);
+if (tag === 'th') cell.scope = 'row';
+if (masked && text !== '—') {
+cell.append(make('span', 'money-value', text), make('span', 'money-mask', '—'));
+} else cell.textContent = text;
+return cell;
+}
+function snapshotTable(label, className, columnCount, columnClass = '') {
+const table = make('table', className);
+table.setAttribute('aria-label', label);
+const columns = make('colgroup', columnClass);
+columns.append(...Array.from({ length: columnCount }, () => make('col')));
+table.append(columns);
+table.createTBody();
+return table;
+}
+function renderSnapshot(snapshot) {
+const rates = snapshot.holdings.map(holding => holding[7]).filter(Number.isFinite);
+const minRate = Math.min(...rates), maxRate = Math.max(...rates);
+for (const holding of snapshot.holdings) {
+const row = snapshotPositions.tBodies[0].insertRow();
+holding.forEach((value, index) => {
+if (index === 7) {
+const cell = snapshotCell(value == null ? '—' : value.toFixed(1).replace('-', '−') + '%');
+if (value != null) cell.style.background = snapshotColor(value, minRate, maxRate);
+row.append(cell);
+} else row.append(snapshotCell(value, { tag: index === 1 ? 'th' : 'td', masked: snapshotMoneyColumns.has(index) }));
+});
+}
+const total = snapshotPositions.tFoot.insertRow();
+total.append(snapshotCell(''), snapshotCell('总计', { tag: 'th' }));
+for (let index = 0; index < 7; index++) total.append(snapshotCell(''));
+for (const value of snapshot.totals) total.append(snapshotCell(value, { masked: true }));
+
+const cash = snapshotTable('现金', 'cal-snapshot-cash', 8, 'cal-snapshot-cols');
+const cashLabel = snapshotCell('现金', { tag: 'th' });
+cashLabel.rowSpan = 2;
+cashLabel.scope = 'rowgroup';
+const cashHead = cash.tBodies[0].insertRow();
+cashHead.append(cashLabel);
+for (const title of ['银行', '', 'A股', '境外', '信用卡', '分期剩余', '合计']) {
+const cell = make('th', '', title);
+cell.scope = 'col';
+cashHead.append(cell);
+}
+cash.tBodies[0].insertRow().append(...Array.from({ length: 6 }, () => snapshotCell('')),
+snapshotCell(snapshot.cash, { masked: true }));
+
+const annual = snapshotTable('年度汇总', 'cal-snapshot-annual', 2);
+['年初', '新增投入', '基数', '收益', '收益率'].forEach((name, index) => {
+annual.tBodies[0].insertRow().append(snapshotCell(name, { tag: 'th' }),
+snapshotCell(snapshot.annual[index], { masked: name !== '收益率' }));
+});
+const annualBlock = make('div', 'cal-snapshot-annual-block');
+annualBlock.append(annual);
+if (snapshot.salarySurplus) annualBlock.append(make('span', 'cal-snapshot-contribution', '(工资结余)'));
+const totals = make('div', 'cal-snapshot-totals');
+totals.append(cash, annualBlock);
+
+const regions = snapshotTable('区域汇总（投入、当前）', 'cal-snapshot-regions', 3);
+for (const [name, invested, current, investedPct, currentPct] of snapshot.regions) {
+const row = regions.tBodies[0].insertRow();
+row.append(snapshotCell(name, { tag: 'th' }));
+for (const [amount, percent] of [[invested, investedPct], [current, currentPct]]) {
+row.insertCell().append(snapshotCell(amount, { tag: 'div', masked: true }), make('div', '', percent));
+}
+}
+snapshotSummary.replaceChildren(totals, regions);
+}
+const snapshotSave = document.getElementById('calSnapshotSave');
+let savingSnapshot = false;
+function syncSnapshotSave() {
+snapshotSave.disabled = savingSnapshot || !snapshotPositions.tFoot.rows.length;
+}
+snapshotSave.addEventListener('click', async () => {
+if (snapshotSave.disabled) return;
+const filename = 'portfolio_snapshot_' + snapshotDate.dateTime + '.png';
+const sheet = snapshotContent.firstElementChild.cloneNode(true);
+sheet.classList.add('cal-snapshot-export');
+sheet.setAttribute('aria-hidden', 'true');
+sheet.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+sheet.querySelectorAll(moneyVisible ? '.money-mask' : '.money-value').forEach(element => element.remove());
+sheet.querySelectorAll('.money-mask,.money-value').forEach(element => element.removeAttribute('class'));
+savingSnapshot = true;
+syncSnapshotSave();
+document.body.append(sheet);
+try {
+await loadFeature('export');
+await downloadElementAsPng(sheet, filename);
+} catch (error) {
+alert(error.message);
+} finally {
+sheet.remove();
+savingSnapshot = false;
+syncSnapshotSave();
+}
+});
+async function openSnapshot(date) {
+if (snapshotDialog.open) return;
+snapshotDate.dateTime = date;
+snapshotDate.textContent = date.replaceAll('-', '/');
+snapshotPositions.tBodies[0].replaceChildren();
+snapshotPositions.tFoot.replaceChildren();
+snapshotSummary.replaceChildren();
+syncSnapshotSave();
+snapshotContent.setAttribute('aria-busy', 'true');
+snapshotDialog.showModal();
+snapshotContent.scrollTo(0, 0);
+try {
+await loadFeature('calendar-snapshots');
+if (!snapshotDialog.open || snapshotDate.dateTime !== date) return;
+renderSnapshot(window.portfolioCalendarSnapshots[date]);
+} catch {
+if (!snapshotDialog.open || snapshotDate.dateTime !== date) return;
+const error = make('p', '', '快照加载失败');
+error.setAttribute('role', 'alert');
+snapshotSummary.replaceChildren(error);
+}
+snapshotContent.removeAttribute('aria-busy');
+syncSnapshotSave();
+}
+function onSnapshotBackdrop(event) {
+if (event.target !== snapshotDialog) return false;
+const { left, right, top, bottom } = snapshotDialog.getBoundingClientRect();
+return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+}
+let pressedBackdrop = false;
+snapshotDialog.addEventListener('pointerdown', event => { pressedBackdrop = onSnapshotBackdrop(event); });
+snapshotDialog.addEventListener('click', event => {
+if (pressedBackdrop && onSnapshotBackdrop(event)) snapshotDialog.close();
+pressedBackdrop = false;
+});
 const activeMap = () => view === 'day' ? pnlMap : monthMap;
 function triggerEnter(element) {
 if (!element || prefersReducedMotion()) return;
@@ -104,16 +256,18 @@ button.setAttribute('aria-pressed', String(active));
 syncTogglePills();
 const append = (date, label) => {
 const value = activeMap()[date];
+const hasSnapshot = view === 'day' && snapshotDays.has(date);
 const cell = make('button', 'cal-cell');
 cell.type = 'button';
 cell.dataset.date = date;
-cell.disabled = !value;
+cell.disabled = !value && !hasSnapshot;
+if (hasSnapshot) cell.setAttribute('aria-haspopup', 'dialog');
 cell.append(make('span', 'day-num', label));
 if (value) {
 const text = metric === 'amt' ? formatCalendarAmount(value.amt) : formatRate(value.pct, 1);
 cell.append(make('span', 'day-value ' + colorClass(value[metric]), text));
 }
-cell.setAttribute('aria-label', date + (value ? (moneyVisible ? `，盈亏${value.amt}元` : '') + `，收益率${formatRate(value.pct)}` : '，无记录'));
+cell.setAttribute('aria-label', date + (value ? (moneyVisible ? `，盈亏${value.amt}元` : '') + `，收益率${formatRate(value.pct)}` : hasSnapshot ? '' : '，无记录'));
 calGrid.append(cell);
 };
 if (view === 'day') {
@@ -135,7 +289,8 @@ animateGrid(direction);
 }
 function selectVisibleDate() {
 const prefix = view === 'day' ? key(year, month) : String(year);
-const available = Object.keys(activeMap()).filter(date => date.startsWith(prefix)).sort();
+const dates = view === 'day' ? [...snapshotDays] : Object.keys(monthMap).sort();
+const available = dates.filter(date => date.startsWith(prefix));
 selected = available[available.length - 1] || (view === 'day' ? key(year, month, 1) : key(year, month));
 }
 document.getElementById('calPrev').onclick = () => navigate(-1);
@@ -206,6 +361,20 @@ calGrid.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 180, easing: 'c
 calGrid.addEventListener('click', event => {
 const cell = event.target.closest('button[data-date]');
 if (cell && !cell.disabled) { selected = cell.dataset.date; renderDetail(true); }
+});
+function activateSnapshot(event) {
+const cell = event.target.closest('button[aria-haspopup="dialog"]');
+if (!cell || cell.disabled || Date.now() < suppressCalendarClickUntil) return;
+event.preventDefault();
+if (selected !== cell.dataset.date) {
+selected = cell.dataset.date;
+renderDetail(true);
+}
+openSnapshot(selected);
+}
+calGrid.addEventListener('dblclick', activateSnapshot);
+calGrid.addEventListener('keydown', event => {
+if (event.key === 'Enter') activateSnapshot(event);
 });
 reset();
 if (moneyVisible || rangeFirst !== rawData.first || rangeLast !== rawData.last) render(0);

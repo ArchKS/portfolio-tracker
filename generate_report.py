@@ -1225,6 +1225,71 @@ tbody tr.summary-row td{border-top:var(--table-head-rule);border-bottom:0;}
 .cal-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}
 .cal-detail-date{color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .cal-detail-values{display:flex;gap:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* ai coding: 按参考图绘制工作表字形、网格和留白，并用视口中心定位弹窗 2026/12/25: 11:03 */
+dialog.cal-snapshot-dialog{
+  position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;padding:0;
+  width:min(1033px,calc(100vw - 32px));max-width:none;
+  max-height:calc(100dvh - 32px);overflow:hidden;border:0;border-radius:0;
+  background:#fff;color:#000;color-scheme:light;
+}
+.cal-snapshot-dialog[open]{display:flex;flex-direction:column;}
+.cal-snapshot-dialog::backdrop{background:var(--backdrop-dim);}
+.cal-snapshot-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;}
+.cal-snapshot-scroll:focus-visible{outline-offset:-3px;}
+/* ai coding: 将保存图标固定在弹窗右下角，并在视口外渲染白底导出副本 2026/12/25: 11:08 */
+.cal-snapshot-save{position:absolute;right:0;bottom:0;width:36px;height:36px;border:none;;background:#fff;color:#000;}
+.cal-snapshot-save:disabled{opacity:.45;}
+.cal-snapshot-export{position:fixed;top:0;left:0;transform:translateX(-100%);pointer-events:none;}
+/* ai coding: 将快照工作表和导出图片的字号缩小 1 像素 2026/12/25: 11:19 */
+.cal-snapshot-sheet{box-sizing:content-box;width:1024.5px;padding:11px 3px 11.5px 5.5px;background:#fff;color:#000;font:400 12.5px/1 "PingFang SC",Arial,"Microsoft YaHei",sans-serif;}
+.cal-snapshot-sheet table{table-layout:fixed;font:inherit;}
+.cal-snapshot-sheet table :is(th,td){padding:0 4px;border:0;color:inherit;text-align:center;white-space:nowrap;font:inherit;font-variant-numeric:normal;}
+.cal-snapshot-sheet tbody tr:hover{background:transparent;}
+.cal-snapshot-cols col:nth-child(1){width:76px;}
+.cal-snapshot-cols col:nth-child(2){width:144px;}
+.cal-snapshot-cols col:nth-child(3){width:76.5px;}
+.cal-snapshot-cols col:nth-child(4){width:104px;}
+.cal-snapshot-cols col:nth-child(5){width:119px;}
+.cal-snapshot-cols col:nth-child(6){width:81px;}
+.cal-snapshot-cols col:nth-child(7){width:85px;}
+.cal-snapshot-cols col:nth-child(8){width:75px;}
+.cal-snapshot-cols col:nth-child(9){width:97.5px;}
+.cal-snapshot-cols col:nth-child(10){width:81px;}
+.cal-snapshot-cols col:nth-child(11){width:85.5px;}
+.cal-snapshot-sheet .cal-snapshot-positions :is(th,td){border:1px solid #000;}
+.cal-snapshot-positions tr{height:28.8px;}
+.cal-snapshot-positions tr.cal-snapshot-date{height:29px;}
+.cal-snapshot-positions tr.cal-snapshot-head{height:25px;background:#f2f2f2;}
+.cal-snapshot-positions .cal-snapshot-head th:nth-child(-n+2),
+.cal-snapshot-positions :is(tbody,tfoot) tr > :nth-child(-n+3){text-align:left;}
+.cal-snapshot-positions :is(tbody,tfoot) tr > :nth-child(n+8){text-align:right;}
+.cal-snapshot-positions tbody tr > :nth-child(9){padding-right:7.5px;}
+.cal-snapshot-summary:not(:empty){display:grid;grid-template-columns:760.5px 264px;align-items:start;margin-top:25px;}
+.cal-snapshot-totals{display:grid;gap:25px;align-items:start;}
+.cal-snapshot-cash,.cal-snapshot-annual{border:1px solid #000;}
+.cal-snapshot-cash{border-right:0;}
+.cal-snapshot-cash tr{height:24.75px;}
+.cal-snapshot-annual tr{height:25.1px;}
+.cal-snapshot-annual-block{position:relative;width:220px;}
+.cal-snapshot-annual col:first-child{width:76px;}
+.cal-snapshot-sheet .cal-snapshot-annual th{text-align:right;}
+.cal-snapshot-contribution{position:absolute;top:25.25px;left:calc(100% + 7px);line-height:25.25px;white-space:nowrap;}
+.cal-snapshot-regions col:nth-child(1){width:97.5px;}
+.cal-snapshot-regions col:nth-child(2){width:81px;}
+.cal-snapshot-regions tr{height:50.25px;}
+.cal-snapshot-sheet .cal-snapshot-regions th{border:1px solid #000;}
+.cal-snapshot-sheet .cal-snapshot-regions td{padding:0;}
+.cal-snapshot-regions td:nth-child(2){color:#d8d8d8;}
+.cal-snapshot-regions td:nth-child(3){background:#8bdefa;}
+.cal-snapshot-regions td > div{height:25px;line-height:25px;}
+/* ai coding: 导出时仅绘制每条相邻单元格共用的边线一次 2026/12/25: 11:11 */
+.cal-snapshot-export .cal-snapshot-positions :is(th,td){border-top:0;border-left:0;}
+.cal-snapshot-export .cal-snapshot-positions .cal-snapshot-date td{border-top:1px solid #000;}
+.cal-snapshot-export .cal-snapshot-positions tr > :first-child{border-left:1px solid #000;}
+.cal-snapshot-export .cal-snapshot-regions tr + tr th{border-top:0;}
+@media(max-width:600px){
+  dialog.cal-snapshot-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);}
+}
 @media(max-width:600px){
   .cal-controls{gap:6px;}
   .section[data-section="calendar"]>.section-head{gap:6px;flex-wrap:nowrap;}
@@ -1591,6 +1656,31 @@ __COMPONENT_STYLES__
   <div class="cal-grid day" id="calGrid">__CALENDAR_GRID__</div>
   <div class="cal-detail" id="calDetail" aria-live="polite">__CALENDAR_DETAIL__</div>
 </div>
+<!-- ai coding: 将无关闭按钮的工作表移出日历卡片，避免卡片边距影响弹窗 2026/12/25: 11:00 -->
+<dialog class="cal-snapshot-dialog" id="calSnapshotDialog" aria-labelledby="calSnapshotDate">
+  <div class="cal-snapshot-scroll" id="calSnapshotContent" role="region" aria-label="持仓快照" tabindex="0" autofocus>
+    <div class="cal-snapshot-sheet">
+      <table class="cal-snapshot-positions" id="calSnapshotPositions" aria-label="持仓明细">
+        <colgroup class="cal-snapshot-cols"><col><col><col><col><col><col><col><col><col><col><col></colgroup>
+        <thead>
+          <tr class="cal-snapshot-date"><td colspan="2"><time id="calSnapshotDate"></time></td><td></td><td colspan="5"></td><td colspan="3"></td></tr>
+          <tr class="cal-snapshot-head"><th scope="col">市场</th><th scope="col">公司名称</th><th scope="col">代码</th><th scope="col">成本价</th><th scope="col">当前价</th><th scope="col">pos/cost</th><th scope="col">pos/curr</th><th scope="col">盈亏%</th><th scope="col">持有数量</th><th scope="col">投入</th><th scope="col">当前</th></tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+      <div class="cal-snapshot-summary" id="calSnapshotSummary"></div>
+    </div>
+  </div>
+  <!-- ai coding: 将右下角保存按钮的箭头替换为图片图标 2026/12/25: 14:40 -->
+  <button id="calSnapshotSave" class="section-download-btn cal-snapshot-save" type="button" aria-label="保存为图片" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <circle cx="8.5" cy="8.5" r="1.5"/>
+      <path d="m21 15-5-5L5 21"/>
+    </svg>
+  </button>
+</dialog>
 
 <!-- section:closed -->
 <!-- ai coding: 清仓展示使用本地横条并按金额状态切换收益率 2026/12/21: 09:32 -->
@@ -3380,16 +3470,31 @@ function loadFeature(name) {
   featureLoads.set(name, loading);
   return loading;
 }
+// ai coding: 保留模块首次加载期间的日期双击和回车，并定位重绘后的日期格 2026/12/25: 10:49
 function observeFeature(section, name) {
   let ready = false;
   const ensure = () => loadFeature(name).then(() => { ready = true; });
-  section.addEventListener('click', event => {
+  const deferButtonAction = event => {
     const button = event.target.closest('button');
     if (ready || !button || button.classList.contains('section-download-btn')) return;
+    const isSnapshotAction = event.type !== 'click';
+    if (isSnapshotAction && !button.matches('[aria-haspopup="dialog"]')) return;
+    if (event.type === 'keydown' && event.key !== 'Enter') return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    ensure().then(() => { if (button.isConnected) button.click(); }).catch(error => alert(error.message));
-  }, true);
+    ensure().then(() => {
+      const date = name === 'calendar' && button.dataset.date;
+      const target = button.isConnected ? button : date && section.querySelector(`button[data-date="${date}"]`);
+      if (!target || target.disabled) return;
+      if (isSnapshotAction) target.dispatchEvent(new event.constructor(event.type, event));
+      else target.click();
+    }).catch(error => alert(error.message));
+  };
+  section.addEventListener('click', deferButtonAction, true);
+  if (name === 'calendar') {
+    section.addEventListener('dblclick', deferButtonAction, true);
+    section.addEventListener('keydown', deferButtonAction, true);
+  }
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -3453,14 +3558,14 @@ document.querySelectorAll('.section-head h2').forEach(title => {
 
 
 # ai coding: 交互代码按模块独立发布，正文保留可直接浏览的默认状态 2026/12/21: 09:33
-CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日月数据并仅在交互或范围改变时刷新 2026/12/21: 09:32
+CALENDAR_SCRIPT = r"""// ai coding: 记录区间内有快照的日期，并保留原有日月盈亏计算 2026/12/25: 10:46
 (() => {
   const calGrid = document.getElementById('calGrid');
   const calTitle = document.getElementById('calTitle');
   const calDetail = document.getElementById('calDetail');
   const calendarSection = calGrid.closest('.section');
   let view = 'day', metric = moneyVisible ? 'amt' : 'pct';
-  let year, month, selected, pnlMap, monthMap;
+  let year, month, selected, pnlMap, monthMap, snapshotDays;
   const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}` + (d ? `-${String(d).padStart(2, '0')}` : '');
   const moneyFormat = new Intl.NumberFormat('zh-CN', {
     minimumSignificantDigits: 2, maximumSignificantDigits: 2, useGrouping: false,
@@ -3468,6 +3573,7 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
   function reset() {
     pnlMap = {};
     monthMap = {};
+    snapshotDays = new Set(data.d.slice(rangeFirst, rangeLast + 1));
     const lastOfMonth = {};
     for (let i = rangeFirst; i <= rangeLast; i++) {
       const day = data.d[i], monthKey = day.slice(0, 7);
@@ -3484,7 +3590,6 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     year = Number(latestDate.slice(0, 4));
     month = Number(latestDate.slice(5, 7)) - 1;
     selected = latestDate;
-    if (!pnlMap[selected]) selectVisibleDate();
   }
   function formatCalendarAmount(value) {
     const useWan = Math.abs(value) >= 10000;
@@ -3500,6 +3605,162 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     if (text !== undefined) element.textContent = text;
     return element;
   };
+  // ai coding: 绘制快照参考色阶，并输出截图组件可解析的 RGB 颜色 2026/12/25: 11:08
+  const snapshotDialog = document.getElementById('calSnapshotDialog');
+  const snapshotDate = document.getElementById('calSnapshotDate');
+  const snapshotContent = document.getElementById('calSnapshotContent');
+  const snapshotPositions = document.getElementById('calSnapshotPositions');
+  const snapshotSummary = document.getElementById('calSnapshotSummary');
+  const snapshotMoneyColumns = new Set([3, 4, 8, 9, 10]);
+  const snapshotColors = [
+    [0, [152, 215, 183]], [0.00105, [152, 213, 182]], [0.01215, [154, 213, 182]], [0.06613, [159, 211, 181]],
+    [0.07488, [159, 210, 178]], [0.07846, [160, 210, 178]], [0.15541, [167, 205, 176]], [1, [255, 156, 154]],
+  ];
+  function snapshotColor(rate, minRate, maxRate) {
+    const fraction = (rate - minRate) / (maxRate - minRate || 1);
+    const upper = Math.max(1, snapshotColors.findIndex(([stop]) => stop >= fraction));
+    const [low, lowColor] = snapshotColors[upper - 1];
+    const [high, highColor] = snapshotColors[upper];
+    const progress = (fraction - low) / (high - low);
+    const channels = lowColor.map((channel, index) => Math.round(channel + (highColor[index] - channel) * progress));
+    return `rgb(${channels.join(', ')})`;
+  }
+  function snapshotCell(text, { tag = 'td', masked = false } = {}) {
+    const cell = make(tag);
+    if (tag === 'th') cell.scope = 'row';
+    if (masked && text !== '—') {
+      cell.append(make('span', 'money-value', text), make('span', 'money-mask', '—'));
+    } else cell.textContent = text;
+    return cell;
+  }
+  function snapshotTable(label, className, columnCount, columnClass = '') {
+    const table = make('table', className);
+    table.setAttribute('aria-label', label);
+    const columns = make('colgroup', columnClass);
+    columns.append(...Array.from({ length: columnCount }, () => make('col')));
+    table.append(columns);
+    table.createTBody();
+    return table;
+  }
+  function renderSnapshot(snapshot) {
+    const rates = snapshot.holdings.map(holding => holding[7]).filter(Number.isFinite);
+    const minRate = Math.min(...rates), maxRate = Math.max(...rates);
+    for (const holding of snapshot.holdings) {
+      const row = snapshotPositions.tBodies[0].insertRow();
+      holding.forEach((value, index) => {
+        if (index === 7) {
+          const cell = snapshotCell(value == null ? '—' : value.toFixed(1).replace('-', '−') + '%');
+          if (value != null) cell.style.background = snapshotColor(value, minRate, maxRate);
+          row.append(cell);
+        } else row.append(snapshotCell(value, { tag: index === 1 ? 'th' : 'td', masked: snapshotMoneyColumns.has(index) }));
+      });
+    }
+    const total = snapshotPositions.tFoot.insertRow();
+    total.append(snapshotCell(''), snapshotCell('总计', { tag: 'th' }));
+    for (let index = 0; index < 7; index++) total.append(snapshotCell(''));
+    for (const value of snapshot.totals) total.append(snapshotCell(value, { masked: true }));
+
+    const cash = snapshotTable('现金', 'cal-snapshot-cash', 8, 'cal-snapshot-cols');
+    const cashLabel = snapshotCell('现金', { tag: 'th' });
+    cashLabel.rowSpan = 2;
+    cashLabel.scope = 'rowgroup';
+    const cashHead = cash.tBodies[0].insertRow();
+    cashHead.append(cashLabel);
+    for (const title of ['银行', '', 'A股', '境外', '信用卡', '分期剩余', '合计']) {
+      const cell = make('th', '', title);
+      cell.scope = 'col';
+      cashHead.append(cell);
+    }
+    cash.tBodies[0].insertRow().append(...Array.from({ length: 6 }, () => snapshotCell('')),
+      snapshotCell(snapshot.cash, { masked: true }));
+
+    const annual = snapshotTable('年度汇总', 'cal-snapshot-annual', 2);
+    ['年初', '新增投入', '基数', '收益', '收益率'].forEach((name, index) => {
+      annual.tBodies[0].insertRow().append(snapshotCell(name, { tag: 'th' }),
+        snapshotCell(snapshot.annual[index], { masked: name !== '收益率' }));
+    });
+    const annualBlock = make('div', 'cal-snapshot-annual-block');
+    annualBlock.append(annual);
+    if (snapshot.salarySurplus) annualBlock.append(make('span', 'cal-snapshot-contribution', '(工资结余)'));
+    const totals = make('div', 'cal-snapshot-totals');
+    totals.append(cash, annualBlock);
+
+    const regions = snapshotTable('区域汇总（投入、当前）', 'cal-snapshot-regions', 3);
+    for (const [name, invested, current, investedPct, currentPct] of snapshot.regions) {
+      const row = regions.tBodies[0].insertRow();
+      row.append(snapshotCell(name, { tag: 'th' }));
+      for (const [amount, percent] of [[invested, investedPct], [current, currentPct]]) {
+        row.insertCell().append(snapshotCell(amount, { tag: 'div', masked: true }), make('div', '', percent));
+      }
+    }
+    snapshotSummary.replaceChildren(totals, regions);
+  }
+  // ai coding: 复用 PNG 导出并固定点击时的完整工作表、日期和金额显示状态 2026/12/25: 11:08
+  const snapshotSave = document.getElementById('calSnapshotSave');
+  let savingSnapshot = false;
+  function syncSnapshotSave() {
+    snapshotSave.disabled = savingSnapshot || !snapshotPositions.tFoot.rows.length;
+  }
+  snapshotSave.addEventListener('click', async () => {
+    if (snapshotSave.disabled) return;
+    const filename = 'portfolio_snapshot_' + snapshotDate.dateTime + '.png';
+    const sheet = snapshotContent.firstElementChild.cloneNode(true);
+    sheet.classList.add('cal-snapshot-export');
+    sheet.setAttribute('aria-hidden', 'true');
+    sheet.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+    sheet.querySelectorAll(moneyVisible ? '.money-mask' : '.money-value').forEach(element => element.remove());
+    sheet.querySelectorAll('.money-mask,.money-value').forEach(element => element.removeAttribute('class'));
+    savingSnapshot = true;
+    syncSnapshotSave();
+    document.body.append(sheet);
+    try {
+      await loadFeature('export');
+      await downloadElementAsPng(sheet, filename);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      sheet.remove();
+      savingSnapshot = false;
+      syncSnapshotSave();
+    }
+  });
+  // ai coding: 打开快照时重置保存状态，工作表载入完成后才启用导出 2026/12/25: 11:08
+  async function openSnapshot(date) {
+    if (snapshotDialog.open) return;
+    snapshotDate.dateTime = date;
+    snapshotDate.textContent = date.replaceAll('-', '/');
+    snapshotPositions.tBodies[0].replaceChildren();
+    snapshotPositions.tFoot.replaceChildren();
+    snapshotSummary.replaceChildren();
+    syncSnapshotSave();
+    snapshotContent.setAttribute('aria-busy', 'true');
+    snapshotDialog.showModal();
+    snapshotContent.scrollTo(0, 0);
+    try {
+      await loadFeature('calendar-snapshots');
+      if (!snapshotDialog.open || snapshotDate.dateTime !== date) return;
+      renderSnapshot(window.portfolioCalendarSnapshots[date]);
+    } catch {
+      if (!snapshotDialog.open || snapshotDate.dateTime !== date) return;
+      const error = make('p', '', '快照加载失败');
+      error.setAttribute('role', 'alert');
+      snapshotSummary.replaceChildren(error);
+    }
+    snapshotContent.removeAttribute('aria-busy');
+    syncSnapshotSave();
+  }
+  // ai coding: 在弹窗外按下并点击空白时关闭，避免拖选表内文字时误关 2026/12/25: 10:57
+  function onSnapshotBackdrop(event) {
+    if (event.target !== snapshotDialog) return false;
+    const { left, right, top, bottom } = snapshotDialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+  }
+  let pressedBackdrop = false;
+  snapshotDialog.addEventListener('pointerdown', event => { pressedBackdrop = onSnapshotBackdrop(event); });
+  snapshotDialog.addEventListener('click', event => {
+    if (pressedBackdrop && onSnapshotBackdrop(event)) snapshotDialog.close();
+    pressedBackdrop = false;
+  });
   const activeMap = () => view === 'day' ? pnlMap : monthMap;
   function triggerEnter(element) {
     if (!element || prefersReducedMotion()) return;
@@ -3559,19 +3820,21 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
       button.setAttribute('aria-pressed', String(active));
     });
     syncTogglePills();
+    // ai coding: 有持仓快照的日格可打开明细，缺档和月视图沿用原有状态 2026/12/25: 10:46
     const append = (date, label) => {
       const value = activeMap()[date];
+      const hasSnapshot = view === 'day' && snapshotDays.has(date);
       const cell = make('button', 'cal-cell');
       cell.type = 'button';
       cell.dataset.date = date;
-      cell.disabled = !value;
+      cell.disabled = !value && !hasSnapshot;
+      if (hasSnapshot) cell.setAttribute('aria-haspopup', 'dialog');
       cell.append(make('span', 'day-num', label));
       if (value) {
         const text = metric === 'amt' ? formatCalendarAmount(value.amt) : formatRate(value.pct, 1);
         cell.append(make('span', 'day-value ' + colorClass(value[metric]), text));
       }
-      // ai coding: 日历无障碍读数在金额关闭时仅报告收益率 2026/11/07: 14:12
-      cell.setAttribute('aria-label', date + (value ? (moneyVisible ? `，盈亏${value.amt}元` : '') + `，收益率${formatRate(value.pct)}` : '，无记录'));
+      cell.setAttribute('aria-label', date + (value ? (moneyVisible ? `，盈亏${value.amt}元` : '') + `，收益率${formatRate(value.pct)}` : hasSnapshot ? '' : '，无记录'));
       calGrid.append(cell);
     };
     if (view === 'day') {
@@ -3592,9 +3855,11 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     renderDetail(direction !== 0);
     animateGrid(direction);
   }
+  // ai coding: 翻月后优先选中本月最后一份持仓快照 2026/12/25: 10:46
   function selectVisibleDate() {
     const prefix = view === 'day' ? key(year, month) : String(year);
-    const available = Object.keys(activeMap()).filter(date => date.startsWith(prefix)).sort();
+    const dates = view === 'day' ? [...snapshotDays] : Object.keys(monthMap).sort();
+    const available = dates.filter(date => date.startsWith(prefix));
     selected = available[available.length - 1] || (view === 'day' ? key(year, month, 1) : key(year, month));
   }
   document.getElementById('calPrev').onclick = () => navigate(-1);
@@ -3667,6 +3932,21 @@ CALENDAR_SCRIPT = r"""// ai coding: 保留静态默认月份，按列计算日�
     const cell = event.target.closest('button[data-date]');
     if (cell && !cell.disabled) { selected = cell.dataset.date; renderDetail(true); }
   });
+  // ai coding: 通过双击或回车打开日格快照，保留单击选择与触屏横滑翻页 2026/12/25: 10:46
+  function activateSnapshot(event) {
+    const cell = event.target.closest('button[aria-haspopup="dialog"]');
+    if (!cell || cell.disabled || Date.now() < suppressCalendarClickUntil) return;
+    event.preventDefault();
+    if (selected !== cell.dataset.date) {
+      selected = cell.dataset.date;
+      renderDetail(true);
+    }
+    openSnapshot(selected);
+  }
+  calGrid.addEventListener('dblclick', activateSnapshot);
+  calGrid.addEventListener('keydown', event => {
+    if (event.key === 'Enter') activateSnapshot(event);
+  });
   reset();
   if (moneyVisible || rangeFirst !== rawData.first || rangeLast !== rawData.last) render(0);
   else requestAnimationFrame(() => syncTogglePills(true));
@@ -3713,6 +3993,8 @@ async function downloadElementAsPng(element, filename, horizontalPadding = 0, ve
     // ai coding: 截图副本解除祖先横向裁切并展开时间线避免滚动区域外内容丢失 2026/11/07: 14:01
     windowWidth: Math.max(document.documentElement.clientWidth, element.scrollWidth),
     async onclone(clonedDocument, clonedElement) {
+      // ai coding: 将截图副本移回克隆视口，以完整捕获窄屏下的工作表 2026/12/25: 11:08
+      if (element.classList.contains('cal-snapshot-export')) clonedElement.style.transform = 'none';
       // ai coding: 本地文件导出使用导出模块自带的缩略图，避免 file 源污染画布 2026/12/21: 09:37
       if (location.protocol === 'file:') {
         const previews = [...clonedElement.querySelectorAll('.ht-picture-preview img[src]')];
@@ -3989,17 +4271,15 @@ def ranking_html(holdings):
     return "".join(rows)
 
 
-# ai coding: 生成盈亏日历默认月份与年化表的首帧内容 2026/12/21: 09:32
+# ai coding: 静态月历允许打开区间内有快照的日期，包括尚无比较收益的首日 2026/12/25: 10:46
 def initial_calendar(snapshots):
     selected = datetime.fromisoformat(snapshots[-1]["date"]).date()
+    snapshot_days = {snapshot["date"] for snapshot in snapshots}
     daily = {}
     for previous, snapshot in zip(snapshots, snapshots[1:]):
         old, new = previous["summary"]["holdings_current"], snapshot["summary"]["holdings_current"]
         if old > 0:
             daily[snapshot["date"]] = (new - old) / old * 100
-    if selected.isoformat() not in daily:
-        dates = [key for key in daily if key.startswith(selected.isoformat()[:7])]
-        selected = datetime.fromisoformat(dates[-1]).date() if dates else selected.replace(day=1)
     year, month = selected.year, selected.month
     grid = [f'<div class="cal-cell weekday">{day}</div>' for day in "一二三四五"]
     for week in calendar.Calendar().monthdatescalendar(year, month):
@@ -4009,12 +4289,13 @@ def initial_calendar(snapshots):
                 continue
             key = day.isoformat()
             rate = daily.get(key)
-            detail = f"，收益率{report_rate(rate)}" if rate is not None else "，无记录"
+            has_snapshot = key in snapshot_days
+            detail = f"，收益率{report_rate(rate)}" if rate is not None else "" if has_snapshot else "，无记录"
             value = f'<span class="day-value {tone(rate)}">{report_rate(rate, 1)}</span>' if rate is not None else ""
-            disabled = ' disabled' if rate is None else ''
-            pressed = str(day == selected and rate is not None).lower()
+            interaction = ' aria-haspopup="dialog"' if has_snapshot else ' disabled'
+            pressed = str(day == selected and has_snapshot).lower()
             grid.append(f'<button class="cal-cell" type="button" data-date="{key}" aria-pressed="{pressed}"'
-                        f'{disabled} aria-label="{key}{detail}"><span class="day-num">{day.day}</span>{value}</button>')
+                        f'{interaction} aria-label="{key}{detail}"><span class="day-num">{day.day}</span>{value}</button>')
     rate = daily.get(selected.isoformat())
     return {
         "__CALENDAR_TITLE__": f"{year}年{month}月",
@@ -4283,6 +4564,110 @@ def position_fragments(snapshot, stats, sections, color_order):
     return fragments
 
 
+# ai coding: 按参考工作表的格式显示历史快照，并由市场归属重算区域汇总 2026/12/25: 11:13
+def calendar_snapshot(snapshot):
+    summary = snapshot["summary"]
+    regions = summary.get("regions") or {}
+    overall = regions.get("整体", {})
+    invested, current = summary.get("holdings_invested"), summary.get("holdings_current")
+    overall_invested, overall_value = overall.get("invested"), overall.get("current")
+    currencies = {"HKD": "HK$", "USD": "$", "CNY": "¥"}
+    market_suffixes = {"HK": {"HK"}, "US": {"US"}, "CN": {"SH", "SZ", "BJ"}}
+
+    def decimal(value, precision, suffix="", missing="—"):
+        if not number(value):
+            return missing
+        return f"{value:.{precision}f}{suffix}".replace("-", "−")
+
+    def money(value, suffix="万"):
+        return decimal(value / 10000 if number(value) else None, 1, suffix)
+
+    def price(holding, field, precision):
+        prefix = currencies.get(holding.get("currency"), "")
+        raw = holding.get(field + "_raw")
+        text = str(raw).strip() if raw is not None else ""
+        if not text:
+            value = holding.get(field)
+            return prefix + decimal(value, precision) if number(value) else "—"
+        match = re.fullmatch(r"(HK\$|US\$|[\$¥￥])?([−+-]?\d[\d,]*(?:\.\d+)?)(万)?", text)
+        if not match:
+            return text
+        explicit_currency, digits, unit = match.groups()
+        value = float(digits.replace(",", "").replace("−", "-"))
+        return (explicit_currency or prefix) + decimal(value, precision, unit or "")
+
+    def share(rate, amount, total, precision=1, missing="—"):
+        if not number(rate) and number(amount) and number(total) and total:
+            rate = amount / total * 100
+        return decimal(rate, precision, "%", missing)
+
+    # ai coding: 汇总 US 持仓至境外，所有其他市场持仓至国内 2026/12/25: 11:13
+    regional_holdings = {"国内": [0, 0], "境外": [0, 0]}
+    holdings = []
+    for holding in snapshot.get("holdings", []):
+        quantity = holding.get("quantity")
+        cost, value = holding.get("invested"), holding.get("current")
+        if quantity == 0 and not (cost or value):
+            continue
+        roi = holding.get("roi")
+        market = holding.get("market")
+        region = "境外" if str(market or "").strip().upper() == "US" else "国内"
+        regional_holdings[region][0] += cost if number(cost) else 0
+        regional_holdings[region][1] += value if number(value) else 0
+        code = str(holding.get("code") or "—")
+        symbol, _, suffix = code.rpartition(".")
+        if symbol and suffix.upper() in market_suffixes.get(market, ()):
+            code = symbol
+        holdings.append([
+            market or "—", holding.get("name") or "—", code,
+            price(holding, "cost_price", 1), price(holding, "current_price", 2),
+            share(holding.get("pos_cost_pct"), cost, overall_invested),
+            share(holding.get("pos_curr_pct"), value, overall_value),
+            roi if number(roi) else None,
+            decimal(quantity, 3).rstrip("0").rstrip("."),
+            money(cost), money(value),
+        ])
+
+    cash = overall_value - current if number(overall_value) and number(current) else None
+    start, added, base = (summary.get(field) for field in ("year_start", "salary_surplus", "base"))
+    salary_surplus = number(added)
+    if not salary_surplus and number(start) and number(base):
+        added = base - start
+    # ai coding: 按对应持仓金额分摊整体差额，并以各区域资产为分母补齐仓位率 2026/12/25: 11:13
+    def allocate_total(domestic, overseas, total):
+        subtotal = domestic + overseas
+        if not number(total) or subtotal == 0:
+            return domestic, overseas
+        domestic_total = round(total * (domestic / subtotal), 2)
+        return domestic_total, round(total - domestic_total, 2)
+
+    domestic, overseas = regional_holdings.values()
+    invested_by_region = allocate_total(domestic[0], overseas[0], overall_invested)
+    current_by_region = allocate_total(domestic[1], overseas[1], overall_value)
+    region_rows = [[
+        "整体", money(overall_invested), money(overall_value),
+        share(summary.get("holdings_pos_cost_pct"), invested, overall_invested, 0),
+        share(summary.get("holdings_pos_curr_pct"), current, overall_value, 0),
+    ]]
+    for index, (name, (cost, value)) in enumerate(regional_holdings.items()):
+        region_invested, region_value = invested_by_region[index], current_by_region[index]
+        region_rows.append([
+            name, money(region_invested), money(region_value),
+            share(None, cost, region_invested, 0, "0%" if cost == 0 else "—"),
+            share(None, value, region_value, 0, "0%" if value == 0 else "—"),
+        ])
+
+    return {
+        "holdings": holdings,
+        "totals": [money(invested), money(current)],
+        "cash": money(cash, ""),
+        "annual": [money(start), money(added), money(base), money(summary.get("total_pnl")),
+                   decimal(summary.get("total_roi"), 2, "%")],
+        "salarySurplus": salary_surplus,
+        "regions": region_rows,
+    }
+
+
 # ai coding: 可选日期筛选首次改动时才载入历史，供 HTTP 与本地文件共用 2026/12/21: 09:32
 HISTORY_NAME = r"portfolio-history-[0-9a-f]{16}\.js"
 
@@ -4292,19 +4677,20 @@ def write_history(snapshots, enabled, color_order, directory):
                                                 enabled, color_order) for s in snapshots]}
     if "closed" in enabled:
         history["closed"] = closed_holdings(snapshots)
-    content = ("window.portfolioHistory=" + compact_json(history) + ";").encode()
-    name = f"portfolio-history-{sha256(content).hexdigest()[:16]}.js"
-    if not (directory / name).is_file():
-        write_asset(directory / name, content)
-    return name
+    # ai coding: 复用哈希资源写入逻辑保存日期筛选历史 2026/12/25: 10:47
+    return write_hashed_script(directory, "history", "window.portfolioHistory=" + compact_json(history) + ";")
 
 
-# ai coding: 按脚本内容命名交互资源，保持缓存可复用 2026/12/21: 09:33
-FEATURE_NAME = r"portfolio-(?:calendar|timeline|export)-[0-9a-f]{16}\.js"
+# ai coding: 按内容哈希发布交互和日历快照资源，并清理旧版本 2026/12/25: 10:47
+FEATURE_NAME = r"portfolio-(?:calendar(?:-snapshots)?|timeline|export)-[0-9a-f]{16}\.js"
 
 
 def write_feature(directory, name, source):
-    content = optimize_template(source, ()).strip().encode()
+    return write_hashed_script(directory, name, optimize_template(source, ()).strip())
+
+
+def write_hashed_script(directory, name, source):
+    content = source.encode()
     filename = f"portfolio-{name}-{sha256(content).hexdigest()[:16]}.js"
     if not (directory / filename).is_file():
         write_asset(directory / filename, content)
@@ -4403,16 +4789,20 @@ def build_report(snapshots, stats, project, public_dir):
             timeline_html, script = timeline_html.split('<script>', 1)
             timeline_script = script.removesuffix('</script>')
 
-    # ai coding: 生成同源按需交互资源，禁用的日期筛选与模块不写入对应代码 2026/12/21: 09:33
+    # ai coding: 为已启用的日历生成独立快照资源，双击日期时按需载入 2026/12/25: 10:47
     features = {}
     feature_dir = public_dir / "assets"
     if timeline_script:
         features["timeline"] = write_feature(feature_dir, "timeline", timeline_script)
     if "calendar" in enabled:
         features["calendar"] = write_feature(feature_dir, "calendar", CALENDAR_SCRIPT)
+        details = {snapshot["date"]: calendar_snapshot(snapshot) for snapshot in snapshots}
+        source = "window.portfolioCalendarSnapshots=" + compact_json(details) + ";"
+        features["calendar-snapshots"] = write_hashed_script(feature_dir, "calendar-snapshots", source)
     show_dates = config.get("date_filter") is not False
+    # ai coding: 日历单独启用时也发布保存快照所需的 PNG 导出模块 2026/12/25: 11:08
     if ((show_dates and config.get("save_button", True)) or
-            any(name in enabled for name in ("holdings", "timeline")) or
+            any(name in enabled for name in ("holdings", "timeline", "calendar")) or
             (enabled and config.get("section_download_buttons", True))):
         # ai coding: 缩略图副本仅随截图功能加载，兼容直接打开本地报告导出 PNG 2026/12/21: 09:37
         thumbs = {name: b64encode((public_dir / "img" / name).read_bytes()).decode("ascii")

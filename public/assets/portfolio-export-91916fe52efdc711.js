@@ -26,6 +26,7 @@ useCORS: true,
 backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--plate').trim() || '#fdfdfb',
 windowWidth: Math.max(document.documentElement.clientWidth, element.scrollWidth),
 async onclone(clonedDocument, clonedElement) {
+if (element.classList.contains('cal-snapshot-export')) clonedElement.style.transform = 'none';
 if (location.protocol === 'file:') {
 const previews = [...clonedElement.querySelectorAll('.ht-picture-preview img[src]')];
 for (const image of previews) {
