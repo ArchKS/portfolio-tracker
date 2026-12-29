@@ -168,6 +168,18 @@
         "max_position": 25,
         "bspic":"./timeline/legn.png"
       },
+       {
+        "name": "LC2605√1.4w_p9w-LC2607√1.8w_p4w-LC2609√2.0w_p-50w",
+        "buy_date": "2026-02-06",
+        "sell_date": "2026-09-30",
+        "buy_amount": 37,
+        "profit": -37,
+        "annualized": null,
+        "average_drawdown": -100,
+        "max_drawdown": -100,
+        "max_position": 25,
+        "bspic":"./timeline/legn.png"
+      },
       {
         "name": "海螺水泥",
         "buy_date": "2026-04-10",
