@@ -169,7 +169,8 @@
         "bspic":"./timeline/legn.png"
       },
        {
-        "name": "LC2605√1.4w_p9w-LC2607√1.8w_p4w-LC2609√2.0w_p-50w",
+        "name": "LC2605-14000+LC2607_18000+LC2609_20000",
+        "note": "LC2605:+9w、LC2607：+4w、LC2609：-50w",
         "buy_date": "2026-02-06",
         "sell_date": "2026-09-30",
         "buy_amount": 37,

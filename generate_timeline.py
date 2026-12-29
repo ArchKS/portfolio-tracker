@@ -441,10 +441,14 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
         picture = trade_picture_source(trade.get("bspic"), asset_dir)
         if picture and active_assets is not None:
             active_assets.update(picture.values())
+
+        # ai coding: 将每笔交易的可选备注写入时间线详情数据 2026/12/29: 11:34
+        note = trade.get("note")
         rows.append({"name": row["name"], "interval": interval,
                      "parts": row["label"].split("｜"), "open": row["open"],
                      "tone": tone, "years": years, "annualized": annual,
-                     "extraMetrics": extra_metrics, "picture": picture})
+                     "extraMetrics": extra_metrics, "picture": picture,
+                     "note": note.strip() if isinstance(note, str) else ""})
         public_parts = [p for p in row["label"].split("｜") if not p.startswith("利润") and not p.startswith("仓位")]
         aria_public = escape(f'{row["name"]} {interval} {"｜".join(public_parts)}', quote=True)
         aria_private = escape(f'{row["name"]} {interval} {row["label"]}', quote=True)
@@ -548,7 +552,15 @@ def generate_timeline_html(config, asset_dir=None, active_assets=None):
       metric.append(label, value);
       metrics.append(metric);
     }
-    detail.append(header, metrics);
+    // ai coding: 在标的标题与指标之间显示非空备注纯文本 2026/12/29: 11:34
+    detail.append(header);
+    if (row.note) {
+      const note = document.createElement('p');
+      note.className = 'ht-detail-note';
+      note.textContent = row.note;
+      detail.append(note);
+    }
+    detail.append(metrics);
     if (animate && initialized && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       detail.classList.remove('is-entering');
       void detail.offsetWidth;

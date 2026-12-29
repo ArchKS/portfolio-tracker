@@ -68,7 +68,14 @@ if (valueText != null && ['利润', '盈亏幅度', '年化'].includes(labelText
 metric.append(label, value);
 metrics.append(metric);
 }
-detail.append(header, metrics);
+detail.append(header);
+if (row.note) {
+const note = document.createElement('p');
+note.className = 'ht-detail-note';
+note.textContent = row.note;
+detail.append(note);
+}
+detail.append(metrics);
 if (animate && initialized && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
 detail.classList.remove('is-entering');
 void detail.offsetWidth;

@@ -1145,6 +1145,8 @@ body:not([data-money-visible="true"]) .money-value{display:none!important;}
 .ht-detail.is-entering{animation:fade-rise var(--dur-short) var(--ease-out);}
 .ht-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .ht-detail-head b{font-weight:700;font-size:18px;color:var(--ink);}
+/* ai coding: 设置时间线备注的间距和字号并支持窄屏折行 2026/12/29: 11:34 */
+.ht-detail-note{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere;}
 .ht-picture-preview{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;padding:2px;border:none;background:var(--plate);color:var(--ink);cursor:pointer;border-radius:var(--ctrl-radius);transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out);}
 .ht-picture-preview:hover{background:var(--ink);color:var(--plate);}
 .ht-picture-preview:active{transform:translateY(1px);}
