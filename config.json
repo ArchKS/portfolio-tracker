@@ -147,6 +147,7 @@
       },
       {
         "name": "天齐锂业",
+        "note":"本质上还是中矿/锂矿股票的延续",
         "buy_date": "2026-03-12",
         "sell_date": "2026-05-18",
         "buy_amount": 134.1,
@@ -155,22 +156,9 @@
         "average_drawdown": -13.50,
         "max_drawdown": -15.59,
         "max_position": 45
-      },
-      {
-        "name": "传奇生物",
-        "buy_date": "2025-06-04",
-        "sell_date": "2026-12-16",
-        "buy_amount": 25,
-        "profit": -0.6,
-        "annualized": null,
-        "average_drawdown": -33.33,
-        "max_drawdown": -54.78,
-        "max_position": 25,
-        "bspic":"./timeline/legn.png"
-      },
-       {
-        "name": "LC2605-14000+LC2607_18000+LC2609_20000",
-        "note": "LC2605:+9w、LC2607：+4w、LC2609：-50w",
+      }, {
+        "name": "LC2605+LC2607+LC2609",
+        "note": "LC2605（PUT：140000）:+9w、LC2607（Call：180000）：+4w、LC2609（C：200000）：-50w",
         "buy_date": "2026-02-06",
         "sell_date": "2026-09-30",
         "buy_amount": 37,
@@ -181,6 +169,20 @@
         "max_position": 25,
         "bspic":"./timeline/legn.png"
       },
+      {
+        "name": "传奇生物",
+        "note":"中间波段很多，大部分时候仓位在10%～15%",
+        "buy_date": "2025-06-04",
+        "sell_date": "2026-12-16",
+        "buy_amount": 25,
+        "profit": -0.6,
+        "annualized": null,
+        "average_drawdown": -33.33,
+        "max_drawdown": -54.78,
+        "max_position": 25,
+        "bspic":"./timeline/legn.png"
+      },
+      
       {
         "name": "海螺水泥",
         "buy_date": "2026-04-10",
