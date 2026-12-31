@@ -1467,7 +1467,9 @@ body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}
   .line-reading{font-size:11px;gap:2px 8px;}
   .line-legend{justify-content:center;flex-wrap:wrap;}
   .line-legend button{padding:6px 10px;min-height:36px;}
-  .line-range-btn{padding:6px 12px;min-height:34px;}
+  /* ai coding: 为移动端五个时间选项及缩放重置预留空间 2026/12/31: 17:12 */
+  .line-ranges{flex-wrap:wrap;gap:6px;}
+  .line-range-btn{padding:6px 9px;min-height:34px;}
   .line-range-meta{display:none;}
   .rank-row,.closed-row{grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(52px,20%);margin-inline:0;width:100%;padding-inline:4px;}
   #portfolioAllocation .entry{margin-inline:0;width:100%;padding-inline:4px;}
@@ -2014,22 +2016,54 @@ document.addEventListener('keydown', event => {
 
 const lineCharts = new Map();
 // @section line_charts
-// ai coding: 双层原生画布折线引擎：真实时间轴、断档虚线、0轴锚点、渐隐填充、磁吸光标、区间对比、快捷时间窗与多图联动 2026/12/23: 16:36
+// ai coding: 折线合并年末单点与日度快照，共享年初至今默认窗口 2026/12/31: 17:12
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const dayNums = data.d.map(s => Date.parse(s + 'T00:00:00Z') / 86400000);
+const yearEnds = rawData.yearEnds || [];
+const chartOffset = yearEnds.length;
+const chartDates = [...yearEnds.map(point => point.d), ...data.d];
+const dayNums = chartDates.map(s => Date.parse(s + 'T00:00:00Z') / 86400000);
+const chartValues = (key, values) => [...yearEnds.map(point => point[key] ?? null), ...values];
+// ai coding: 跨年全部视图按自然年串联累计收益与复利收益率，形成连续曲线 2026/12/31: 17:26
+const buildCumulativePnl = values => {
+  let completed = 0, prevYear = null, lastInYear = 0;
+  return values.map((v, i) => {
+    const year = chartDates[i].slice(0, 4);
+    if (prevYear !== null && year !== prevYear) {
+      completed += lastInYear;
+      lastInYear = 0;
+    }
+    prevYear = year;
+    if (!Number.isFinite(v)) return null;
+    lastInYear = v;
+    return Number((completed + v).toFixed(2));
+  });
+};
+const buildCumulativeRoi = values => {
+  let completedNav = 1, prevYear = null, lastInYear = 0;
+  return values.map((v, i) => {
+    const year = chartDates[i].slice(0, 4);
+    if (prevYear !== null && year !== prevYear) {
+      completedNav *= 1 + lastInYear / 100;
+      lastInYear = 0;
+    }
+    prevYear = year;
+    if (!Number.isFinite(v)) return null;
+    lastInYear = v;
+    return Number(((completedNav * (1 + v / 100) - 1) * 100).toFixed(2));
+  });
+};
 let syncedHover = null;
-let activeRangePreset = 'all';
+let activeRangePreset = 'ytd';
 const syncChartCursor = (sourceHost, index) => {
   syncedHover = index == null ? null : { sourceHost, index };
   lineCharts.forEach((entry, host) => {
     if (host !== sourceHost) entry.syncCursor?.(index);
   });
 };
-const syncChartWindow = (preset, sourceHost) => {
+const syncChartWindow = preset => {
   activeRangePreset = preset;
-  lineCharts.forEach(entry => {
-    entry.applyPreset?.(preset, sourceHost);
-  });
+  syncedHover = null;
+  lineCharts.forEach(entry => entry.applyPreset(preset));
 };
 function parseRgbTriplet(cssColor) {
   const m = String(cssColor || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
@@ -2076,6 +2110,8 @@ function mountLineChart(host, lines, options) {
   overlayCanvas.setAttribute('aria-hidden', 'true');
   plot.replaceChildren(baseCanvas, overlayCanvas);
 
+  // ai coding: 区分报告区间、全部可用区间以及当前预设视图 2026/12/31: 17:12
+  let periodStart, fullStart, presetLow;
   let start, end, low, high, animLow, animHigh;
   let index, cursorActive = false, externalIndex = null;
   let width = 0, height = 0, dpr = 1;
@@ -2090,11 +2126,27 @@ function mountLineChart(host, lines, options) {
   let rangeGroup = null, rangePill = null, rangeMeta = null, resetBtn = null, presetButtons = [];
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const dateLabel = date => date.slice(5).replace('-', '/');
+  // ai coding: 跨年视图合并历年累计曲线并在日期读数中显示年份 2026/12/31: 17:26
+  const spansYears = () => chartDates[low].slice(0, 4) !== chartDates[high].slice(0, 4);
+  const isCumulative = () => start != null && end != null && chartDates[start].slice(0, 4) !== chartDates[end].slice(0, 4);
+  const seriesValues = line => (isCumulative() && line.allValues) ? line.allValues : line.values;
+  const seriesName = line => (isCumulative() && line.allName) ? line.allName : line.name;
+  const seriesDelta = (line, v0, v1) => {
+    if (isCumulative() && line.compound) {
+      const base = 1 + v0 / 100;
+      if (base > 0) return ((1 + v1 / 100) / base - 1) * 100;
+    }
+    return v1 - v0;
+  };
+  const dateLabel = date => spansYears() ? date : date.slice(5).replace('-', '/');
   const padTop = 20, padBottom = 34;
   const plotLeft = () => 2;
   const plotRight = () => Math.max(4, width - 2);
   const plotWidth = () => Math.max(1, plotRight() - plotLeft());
+  const dataInset = 8;
+  const dataLeft = () => Math.min(plotRight(), plotLeft() + dataInset);
+  const dataRight = () => Math.max(dataLeft(), plotRight() - dataInset);
+  const dataWidth = () => Math.max(1, dataRight() - dataLeft());
   const plotBottom = () => Math.max(padTop + 20, height - padBottom);
   const dayAt = frac => {
     const f = clamp(frac, 0, dayNums.length - 1);
@@ -2105,7 +2157,7 @@ function mountLineChart(host, lines, options) {
     if (animHigh <= animLow) return width / 2;
     const ld = dayAt(animLow), rd = dayAt(animHigh);
     const span = Math.max(0.001, rd - ld);
-    return plotLeft() + (dayAt(i) - ld) / span * plotWidth();
+    return dataLeft() + (dayAt(i) - ld) / span * dataWidth();
   };
   const py = (value, axis = 0) => {
     const [min, max] = currScales[axis];
@@ -2125,9 +2177,10 @@ function mountLineChart(host, lines, options) {
   const fmtDelta = (value, unit) => (value > 0 ? '+' : '') + value.toFixed(2) + unit;
   const defaultIndex = () => {
     if (!options.area) return high;
+    const vals = seriesValues(lines[0]);
     let min = Infinity, result = high;
     for (let i = low; i <= high; i++) {
-      if (Number.isFinite(lines[0].values[i]) && lines[0].values[i] < min) { min = lines[0].values[i]; result = i; }
+      if (Number.isFinite(vals[i]) && vals[i] < min) { min = vals[i]; result = i; }
     }
     return result;
   };
@@ -2153,37 +2206,34 @@ function mountLineChart(host, lines, options) {
     const parsed = parseRgbTriplet(rawBg);
     bgRgb = rawBg && rawBg !== 'transparent' && !rawBg.endsWith(', 0)') ? parsed : hexToRgb(paperColor);
   }
+  // ai coding: 始终列出五个时间选项并计算各自起点 2026/12/31: 17:12
   function computePresets() {
-    if (start == null || end == null || end <= start) return [];
     const endDay = dayNums[end];
-    const endYear = data.d[end].slice(0, 4);
+    const endYear = chartDates[end].slice(0, 4);
     const findFrom = minDay => {
-      for (let i = start; i <= end; i++) if (dayNums[i] >= minDay) return i;
-      return start;
+      for (let i = periodStart; i <= end; i++) if (dayNums[i] >= minDay) return i;
+      return end;
     };
-    const defs = [
+    return [
       { id: '1m', label: '1月', first: findFrom(endDay - 31) },
       { id: '3m', label: '3月', first: findFrom(endDay - 92) },
       { id: '6m', label: '6月', first: findFrom(endDay - 183) },
+      { id: 'ytd', label: '年初至今', first: findFrom(Date.parse(endYear + '-01-01T00:00:00Z') / 86400000) },
+      { id: 'all', label: '全部', first: fullStart },
     ];
-    if (data.d[start].slice(0, 4) !== endYear) {
-      const ytd = data.d.findIndex((d, i) => i >= start && i <= end && d.startsWith(endYear));
-      if (ytd > start) defs.push({ id: 'ytd', label: '今年', first: ytd });
-    }
-    defs.push({ id: 'all', label: '全部', first: start });
-    return defs;
   }
   function syncRangeUi(instant = false) {
     if (!rangesBar) return;
-    const isZoomed = low > start || high < end;
-    if (resetBtn) resetBtn.hidden = !isZoomed && !brush;
-    if (rangeMeta) rangeMeta.textContent = `${dateLabel(data.d[low])} – ${dateLabel(data.d[high])} · ${high - low + 1}点`;
+    const isPresetWindow = low === presetLow && high === end;
+    if (resetBtn) resetBtn.hidden = isPresetWindow && !brush;
+    if (rangeMeta) rangeMeta.textContent = `${dateLabel(chartDates[low])} – ${dateLabel(chartDates[high])} · ${high - low + 1}点`;
     let activeBtn = null;
     presetButtons.forEach(btn => {
-      const pressed = btn.dataset.preset === activeRangePreset;
+      const pressed = isPresetWindow && btn.dataset.preset === activeRangePreset;
       btn.setAttribute('aria-pressed', String(pressed));
       if (pressed) activeBtn = btn;
     });
+    rangePill.hidden = !activeBtn;
     positionPill(rangeGroup, rangePill, activeBtn, instant);
   }
   function buildRangesBar() {
@@ -2210,6 +2260,7 @@ function mountLineChart(host, lines, options) {
     rangePill.className = 'line-range-pill';
     rangePill.setAttribute('aria-hidden', 'true');
     rangeGroup.append(rangePill);
+    // ai coding: 切换预设同步至所有折线，重置返回当前预设 2026/12/31: 17:12
     presetButtons = defs.map(def => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2217,10 +2268,7 @@ function mountLineChart(host, lines, options) {
       btn.dataset.preset = def.id;
       btn.textContent = def.label;
       btn.setAttribute('aria-pressed', String(def.id === activeRangePreset));
-      btn.onclick = () => {
-        brush = null;
-        syncChartWindow(def.id, host);
-      };
+      btn.onclick = () => syncChartWindow(def.id);
       rangeGroup.append(btn);
       return btn;
     });
@@ -2231,10 +2279,7 @@ function mountLineChart(host, lines, options) {
     resetBtn.className = 'line-reset-btn';
     resetBtn.textContent = '重置视图';
     resetBtn.hidden = true;
-    resetBtn.onclick = () => {
-      brush = null;
-      syncChartWindow('all', host);
-    };
+    resetBtn.onclick = () => syncChartWindow(activeRangePreset);
     rangeMeta = document.createElement('span');
     rangeMeta.className = 'line-range-meta';
     right.append(rangeMeta, resetBtn);
@@ -2244,9 +2289,10 @@ function mountLineChart(host, lines, options) {
   function computeTargetScales() {
     const active = lines.flatMap((line, i) => {
       if (!shown[i] && seriesAlpha[i] < 0.02) return [];
+      const vals = seriesValues(line);
       let min = Infinity, max = -Infinity;
       for (let p = low; p <= high; p++) {
-        const v = line.values[p];
+        const v = vals[p];
         if (!Number.isFinite(v)) continue;
         if (v < min) min = v;
         if (v > max) max = v;
@@ -2277,15 +2323,26 @@ function mountLineChart(host, lines, options) {
     targetScales = computeTargetScales();
     currScales = targetScales.map(s => [...s]);
   }
-  function changeRange(first, last) {
-    start = low = animLow = first;
-    end = high = animHigh = last;
-    zoomWidth = Math.max(1, end - start);
-    activeRangePreset = 'all';
+  // ai coding: 初始化和刷新沿用共享预设，全部扩展至报告默认区间之前并更新回撤基准 2026/12/31: 17:12
+  function setPresetWindow(preset) {
+    const match = computePresets().find(def => def.id === preset);
+    start = preset === 'all' ? fullStart : periodStart;
+    low = presetLow = match.first;
+    high = end;
+    options.setRange?.(start, end);
+    zoomWidth = Math.max(1, high - low);
     index = defaultIndex();
     cursorActive = false;
     externalIndex = null;
     brush = null;
+  }
+  function changeRange(first, last, earliest) {
+    periodStart = first;
+    fullStart = earliest;
+    end = last;
+    setPresetWindow(activeRangePreset);
+    animLow = low;
+    animHigh = high;
     animAlpha = 0;
     shown = lines.map(line => !line.money || moneyVisible ?
       (moneyVisible ? line.enabled !== false : !line.money) : false);
@@ -2317,16 +2374,10 @@ function mountLineChart(host, lines, options) {
     readThemeTokens();
     renderNow();
   }
+  // ai coding: 复用同一窗口计算处理按钮切换 2026/12/31: 17:12
   function applyPreset(preset) {
     if (start == null) return;
-    const defs = computePresets();
-    const match = defs.find(d => d.id === preset) || defs[defs.length - 1];
-    if (!match) return;
-    low = match.first;
-    high = end;
-    zoomWidth = Math.max(1, high - low);
-    index = defaultIndex();
-    brush = null;
+    setPresetWindow(preset);
     if (prefersReducedMotion()) {
       animLow = low;
       animHigh = high;
@@ -2376,12 +2427,13 @@ function mountLineChart(host, lines, options) {
     return lines.flatMap((line, i) => {
       const alpha = seriesAlpha[i];
       if (!shown[i] && alpha < 0.02) return [];
+      const vals = seriesValues(line);
       let min = null, max = null;
       for (let p = lo; p <= hi; p++) {
-        const v = line.values[p];
+        const v = vals[p];
         if (!Number.isFinite(v)) continue;
-        if (min == null || v < line.values[min]) min = p;
-        if (max == null || v > line.values[max]) max = p;
+        if (min == null || v < vals[min]) min = p;
+        if (max == null || v > vals[max]) max = p;
       }
       return min == null ? [] : [{ line, i, min, max, alpha }];
     });
@@ -2466,23 +2518,39 @@ function mountLineChart(host, lines, options) {
     ctx.lineTo(pRight, Math.round(bottom) + 0.5);
     ctx.stroke();
 
-    // X date labels along calendar time
+    // ai coding: 跨年图使用年份刻度，短区间保留月日且去除重复刻度 2026/12/31: 17:12
     const labelCount = Math.min(high - low, Math.max(1, Math.floor(width / (mobile ? 82 : 120))));
     const ld = dayAt(animLow), rd = dayAt(animHigh);
-    ctx.fillStyle = inkMetaColor;
-    for (let i = 0; i <= labelCount; i++) {
-      const targetDay = ld + (rd - ld) * (i / labelCount);
-      let best = low, bestDist = Infinity;
+    const ticksByLabel = new Map();
+    if (spansYears()) {
       for (let p = low; p <= high; p++) {
-        const d = Math.abs(dayNums[p] - targetDay);
-        if (d < bestDist) { bestDist = d; best = p; }
+        ticksByLabel.set(chartDates[p].slice(0, 4), p);
       }
-      const x = px(best);
-      ctx.textAlign = x < 24 ? 'left' : x > width - 24 ? 'right' : 'center';
-      ctx.fillText(dateLabel(data.d[best]), x, bottom + 17);
+    } else {
+      for (let i = 0; i <= labelCount; i++) {
+        const targetDay = ld + (rd - ld) * (i / Math.max(1, labelCount));
+        let best = low, bestDist = Infinity;
+        for (let p = low; p <= high; p++) {
+          const distance = Math.abs(dayNums[p] - targetDay);
+          if (distance < bestDist) { bestDist = distance; best = p; }
+        }
+        ticksByLabel.set(dateLabel(chartDates[best]), best);
+      }
+    }
+    ctx.fillStyle = inkMetaColor;
+    ctx.textAlign = 'left';
+    let labelRight = -8;
+    for (const [label, p] of ticksByLabel) {
+      const x = px(p);
+      if (x < pLeft - 1 || x > pRight + 1) continue;
+      const textWidth = ctx.measureText(label).width;
+      const left = clamp(x - textWidth / 2, pLeft, pRight - textWidth);
+      if (left < labelRight + 8) continue;
+      ctx.fillText(label, left, bottom + 17);
+      labelRight = left + textWidth;
     }
 
-    // Series area + strokes
+    // ai coding: 跨年全部视图连续连接年末锚点与日度快照（超过10天自动虚线桥接） 2026/12/31: 17:26
     const singleVisible = primaryRecords.length === 1;
     const drawLo = Math.max(start, Math.floor(animLow) - 1);
     const drawHi = Math.min(end, Math.ceil(animHigh) + 1);
@@ -2493,6 +2561,7 @@ function mountLineChart(host, lines, options) {
 
     for (const rec of primaryRecords) {
       const { line, alpha } = rec;
+      const vals = seriesValues(line);
       const axis = line.axis || 0;
       const [lr, lg, lb] = hexToRgb(line.color);
 
@@ -2503,7 +2572,7 @@ function mountLineChart(host, lines, options) {
         ctx.globalAlpha = alpha;
         ctx.beginPath();
         for (let p = drawLo; p <= drawHi; p++) {
-          const v = line.values[p];
+          const v = vals[p];
           if (!Number.isFinite(v)) continue;
           const x = px(p), y = py(v, axis);
           if (firstX == null) { firstX = x; ctx.moveTo(x, y); }
@@ -2541,14 +2610,14 @@ function mountLineChart(host, lines, options) {
       ctx.lineCap = 'round';
       let prevP = null;
       for (let p = drawLo; p <= drawHi; p++) {
-        const v = line.values[p];
+        const v = vals[p];
         if (!Number.isFinite(v)) { prevP = null; continue; }
         if (prevP != null) {
           const isGap = dayNums[p] - dayNums[prevP] > 10;
           ctx.globalAlpha = isGap ? alpha * 0.48 : alpha;
           ctx.setLineDash(isGap ? [3, 3] : []);
           ctx.beginPath();
-          ctx.moveTo(px(prevP), py(line.values[prevP], axis));
+          ctx.moveTo(px(prevP), py(vals[prevP], axis));
           ctx.lineTo(px(p), py(v, axis));
           ctx.stroke();
         }
@@ -2559,19 +2628,30 @@ function mountLineChart(host, lines, options) {
     }
     ctx.restore();
 
-    // Min/max annotated points: cluster co-located extremes + inward flip & nudge collision avoidance
+    // ai coding: 年末锚点保留标记便于辨识历史节点，极值点统一参与避让排布 2026/12/31: 17:26
     const allMarkers = [];
+    const yearEndMarkers = [];
     const extremeGroups = [];
     for (const rec of primaryRecords) {
       if (rec.alpha < 0.35) continue;
       const { line, min, max, alpha } = rec;
+      const vals = seriesValues(line);
       const axis = line.axis || 0;
+      const visLo = Math.max(start, Math.floor(animLow));
+      const visHi = Math.min(end, Math.ceil(animHigh));
+      for (let p = visLo; p < chartOffset && p <= visHi; p++) {
+        const value = vals[p];
+        if (!Number.isFinite(value) || p === min || p === max) continue;
+        const x = px(p);
+        if (x < pLeft - 2 || x > pRight + 2) continue;
+        yearEndMarkers.push({ x, y: py(value, axis), color: line.color, alpha });
+      }
       const pts = min === max ? [{ p: max, isMax: true }] : [{ p: max, isMax: true }, { p: min, isMax: false }];
       for (const { p, isMax } of pts) {
         const x = px(p);
         if (x < pLeft - 2 || x > pRight + 2) continue;
-        const y = py(line.values[p], axis);
-        allMarkers.push({ p, isMax, x, y, color: line.color, alpha, text: fmtValue(line.values[p], line) });
+        const y = py(vals[p], axis);
+        allMarkers.push({ p, isMax, x, y, color: line.color, alpha, text: fmtValue(vals[p], line) });
       }
     }
     const sortedMarkers = [...allMarkers].sort((a, b) => (b.isMax - a.isMax) || (a.x - b.x) || (a.y - b.y));
@@ -2603,6 +2683,8 @@ function mountLineChart(host, lines, options) {
     for (const g of extremeGroups) g.items.sort((a, b) => a.y - b.y);
     extremeGroups.sort((a, b) => (b.items.length - a.items.length) || (b.isMax - a.isMax) || (a.anchorX - b.anchorX));
 
+    // ai coding: 合并极值与年末标记，统一用于避让和绘制 2026/12/31: 17:12
+    const markers = [...allMarkers, ...yearEndMarkers];
     const overlapArea = (ax, ay, aw, ah, bx, by, bw, bh) => {
       const ox = Math.min(ax + aw, bx + bw) - Math.max(ax, bx);
       const oy = Math.min(ay + ah, by + bh) - Math.max(ay, by);
@@ -2663,7 +2745,8 @@ function mountLineChart(host, lines, options) {
         let hitBox = 0;
         for (const b of placedBoxes) hitBox += overlapArea(c.x - 2, c.y - 2, boxW + 4, boxH + 4, b.x, b.y, b.w, b.h);
         let hitDot = 0;
-        for (const m of allMarkers) hitDot += overlapArea(c.x - 1, c.y - 1, boxW + 2, boxH + 2, m.x - 5.5, m.y - 5.5, 11, 11);
+        // ai coding: 排布极值读数时避开年末点 2026/12/31: 17:12
+        for (const m of markers) hitDot += overlapArea(c.x - 1, c.y - 1, boxW + 2, boxH + 2, m.x - 5.5, m.y - 5.5, 11, 11);
         const dist = Math.hypot(c.x + boxW / 2 - g.anchorX, (c.y + boxH / 2) - g.anchorY);
         const score = hitBox * 20 + hitDot * 4 + dist * 0.01;
         if (hitBox === 0 && hitDot === 0) {
@@ -2698,8 +2781,8 @@ function mountLineChart(host, lines, options) {
       ctx.restore();
     }
 
-    // Markers with plate cutout (square for sharp themes, round for soft themes)
-    for (const m of allMarkers) {
+    // ai coding: 按主题绘制极值与年末点 2026/12/31: 17:12
+    for (const m of markers) {
       ctx.save();
       ctx.globalAlpha = m.alpha;
       ctx.fillStyle = paperColor;
@@ -2788,10 +2871,11 @@ function mountLineChart(host, lines, options) {
       ctx.stroke();
       // Endpoint dots
       for (const { line, alpha } of visible) {
+        const vals = seriesValues(line);
         const axis = line.axis || 0;
         const [lr, lg, lb] = hexToRgb(line.color);
         for (const p of [lo, hi]) {
-          const v = line.values[p];
+          const v = vals[p];
           if (!Number.isFinite(v)) continue;
           const dx = px(p), dy = py(v, axis);
           ctx.fillStyle = `rgba(${lr},${lg},${lb},${0.18 * alpha})`;
@@ -2814,10 +2898,11 @@ function mountLineChart(host, lines, options) {
       ctx.fillStyle = `rgb(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]})`;
       ctx.fillRect(0, bottom + 1, width, Math.max(0, height - bottom - 1));
       // Endpoint date pills
-      const b1 = drawPill(ctx, dateLabel(data.d[lo]), x1, bottom + 3, pillBg, pillFg, 'center');
+      // ai coding: 区间对比胶囊使用含年末点的日期轴 2026/12/31: 17:12
+      const b1 = drawPill(ctx, dateLabel(chartDates[lo]), x1, bottom + 3, pillBg, pillFg, 'center');
       if (hi !== lo) {
         const targetCx = Math.max(x2, b1.x + b1.w + 26);
-        drawPill(ctx, dateLabel(data.d[hi]), targetCx, bottom + 3, pillBg, pillFg, 'center');
+        drawPill(ctx, dateLabel(chartDates[hi]), targetCx, bottom + 3, pillBg, pillFg, 'center');
       }
       return;
     }
@@ -2842,7 +2927,7 @@ function mountLineChart(host, lines, options) {
     if (visible.length === 1) {
       const { line } = visible[0];
       const axis = line.axis || 0;
-      const v = line.values[activeIdx];
+      const v = seriesValues(line)[activeIdx];
       if (Number.isFinite(v)) {
         const sy = animY != null ? animY : py(v, axis);
         ctx.strokeStyle = `rgba(${ir},${ig},${ib},${(0.18 * animAlpha).toFixed(3)})`;
@@ -2859,7 +2944,7 @@ function mountLineChart(host, lines, options) {
 
     // 3-layer magnetic dot per visible series
     for (const { line, alpha } of visible) {
-      const v = line.values[activeIdx];
+      const v = seriesValues(line)[activeIdx];
       if (!Number.isFinite(v)) continue;
       const axis = line.axis || 0;
       const dy = py(v, axis);
@@ -2893,11 +2978,14 @@ function mountLineChart(host, lines, options) {
     ctx.fillStyle = `rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},${Math.min(1, animAlpha * 1.6).toFixed(3)})`;
     ctx.fillRect(0, bottom + 1, width, Math.max(0, height - bottom - 1));
     ctx.globalAlpha = Math.min(1, animAlpha * 1.6);
-    drawPill(ctx, dateLabel(data.d[activeIdx]), cx, bottom + 3, pillBg, pillFg, 'center');
+    // ai coding: 光标定位年末点时显示完整日期 2026/12/31: 17:12
+    drawPill(ctx, dateLabel(chartDates[activeIdx]), cx, bottom + 3, pillBg, pillFg, 'center');
     ctx.restore();
   }
+  // ai coding: 跨年全部视图直接读取合并后的累计曲线与复利区间变化 2026/12/31: 17:26
   function updateReadout(records) {
     const visible = records.filter(r => r.alpha > 0.15);
+    const cumulative = isCumulative();
     const makeEl = (tag, cls, text) => {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
@@ -2906,25 +2994,26 @@ function mountLineChart(host, lines, options) {
     };
     if (brush) {
       const lo = Math.min(brush.a, brush.b), hi = Math.max(brush.a, brush.b);
-      const key = `B:${lo}:${hi}:${brush.pinned}:${visible.map(r => r.i).join(',')}:${moneyVisible}`;
+      const key = `B:${lo}:${hi}:${brush.pinned}:${cumulative}:${visible.map(r => r.i).join(',')}:${moneyVisible}`;
       if (key === lastReadoutKey) return;
       lastReadoutKey = key;
-      const nodes = [makeEl('span', 'line-reading-date', `${data.d[lo].slice(5)} → ${data.d[hi].slice(5)}`)];
+      const nodes = [makeEl('span', 'line-reading-date', `${dateLabel(chartDates[lo])} → ${dateLabel(chartDates[hi])}`)];
       for (const { line } of visible) {
-        const v0 = line.values[lo], v1 = line.values[hi];
+        const vals = seriesValues(line);
+        const v0 = vals[lo], v1 = vals[hi];
         if (!Number.isFinite(v0) || !Number.isFinite(v1)) continue;
-        const delta = v1 - v0;
+        const delta = seriesDelta(line, v0, v1);
         const item = makeEl('span', 'line-reading-item');
         const sw = makeEl('i', 'line-reading-swatch');
         sw.style.background = line.color;
-        item.append(sw, makeEl('span', 'line-reading-name', line.name));
+        item.append(sw, makeEl('span', 'line-reading-name', seriesName(line)));
         item.append(makeEl('span', 'line-reading-delta ' + colorClass(delta), fmtDelta(delta, line.unit)));
         nodes.push(item);
       }
-      if (options.ranges && data.o) {
+      if (options.ranges && data.o && lo >= chartOffset) {
         let peak = 0, maxDd = 0;
         for (let p = lo; p <= hi; p++) {
-          const cur = data.o[p] || 0;
+          const cur = data.o[p - chartOffset] || 0;
           if (cur > peak) peak = cur;
           if (peak > 0) maxDd = Math.min(maxDd, (cur - peak) / peak * 100);
         }
@@ -2938,19 +3027,21 @@ function mountLineChart(host, lines, options) {
     }
 
     const activeIdx = clamp(index, low, high);
-    const key = `P:${activeIdx}:${low}:${visible.map(r => r.i).join(',')}:${moneyVisible}:${cursorActive || externalIndex != null}`;
+    const key = `P:${activeIdx}:${low}:${cumulative}:${visible.map(r => r.i).join(',')}:${moneyVisible}:${cursorActive || externalIndex != null}`;
     if (key === lastReadoutKey) return;
     lastReadoutKey = key;
-    const nodes = [makeEl('span', 'line-reading-date', data.d[activeIdx])];
+    const nodes = [makeEl('span', 'line-reading-date', chartDates[activeIdx])];
     for (const { line } of visible) {
-      const v = line.values[activeIdx];
+      const vals = seriesValues(line);
+      const v = vals[activeIdx];
       if (!Number.isFinite(v)) continue;
       const item = makeEl('span', 'line-reading-item');
       const sw = makeEl('i', 'line-reading-swatch');
       sw.style.background = line.color;
-      item.append(sw, makeEl('span', 'line-reading-name', line.name), makeEl('span', 'line-reading-val', fmtValue(v, line)));
-      if (activeIdx > low && Number.isFinite(line.values[low]) && visible.length <= 2) {
-        const dFromStart = v - line.values[low];
+      item.append(sw, makeEl('span', 'line-reading-name', seriesName(line)), makeEl('span', 'line-reading-val', fmtValue(v, line)));
+      const hideOriginDelta = cumulative && line.allValues && low === 0;
+      if (!hideOriginDelta && activeIdx > low && Number.isFinite(vals[low]) && visible.length <= 2) {
+        const dFromStart = seriesDelta(line, vals[low], v);
         if (Math.abs(dFromStart) >= 0.005) {
           const deltaLabel = options.area ? '' : `Δ${fmtDelta(dFromStart, line.unit)}`;
           if (deltaLabel) item.append(makeEl('span', 'line-reading-delta ' + colorClass(dFromStart), deltaLabel));
@@ -3039,7 +3130,7 @@ function mountLineChart(host, lines, options) {
       }
       const vis = lines.flatMap((line, i) => (shown[i] || seriesAlpha[i] > 0.15) ? [line] : []);
       if (vis.length === 1) {
-        const v = vis[0].values[clamp(index, low, high)];
+        const v = seriesValues(vis[0])[clamp(index, low, high)];
         if (Number.isFinite(v)) {
           const targetY = py(v, vis[0].axis || 0);
           if (animY == null || reduce || animAlpha < 0.05) animY = targetY;
@@ -3068,12 +3159,12 @@ function mountLineChart(host, lines, options) {
     syncChartCursor(host, next);
     kick();
   }
+  // ai coding: 手动缩放只改变当前窗口，保留重置使用的预设 2026/12/31: 17:12
   function windowAt(nextLow, span) {
     const last = end - span;
     low = clamp(Math.round(nextLow), start, last);
     high = low + span;
     index = clamp(index, low, high);
-    activeRangePreset = '';
     if (prefersReducedMotion()) { animLow = low; animHigh = high; }
     targetScales = computeTargetScales();
     if (prefersReducedMotion()) currScales = targetScales.map(s => [...s]);
@@ -3112,7 +3203,7 @@ function mountLineChart(host, lines, options) {
       if (Math.abs(dx) >= 5) drag.moved = true;
       if (drag.mode === 'pan' && drag.moved) {
         const span = high - low;
-        const deltaIdx = -dx / Math.max(1, plotWidth()) * Math.max(1, span);
+        const deltaIdx = -dx / Math.max(1, dataWidth()) * Math.max(1, span);
         windowAt(drag.low + deltaIdx, span);
         return;
       }
@@ -3154,10 +3245,10 @@ function mountLineChart(host, lines, options) {
       kick();
     }
   });
+  // ai coding: 双击重置到用户最后选择的时间预设 2026/12/31: 17:12
   plot.addEventListener('dblclick', () => {
-    if (brush || low > start || high < end) {
-      brush = null;
-      syncChartWindow('all', host);
+    if (brush || low !== presetLow || high !== end) {
+      syncChartWindow(activeRangePreset);
     }
   });
   plot.addEventListener('keydown', event => {
@@ -3248,17 +3339,21 @@ function mountLineChart(host, lines, options) {
   return { changeRange, measureAndDraw, syncCursor, applyPreset };
 }
 
-// ai coding: 折线接近视口才启用交互，支持共享光标、快捷时间窗与导出同步 2026/12/23: 16:36
+// ai coding: 延迟挂载的折线使用共享预设，默认报告下全部从最早年末点开始 2026/12/31: 17:12
+const isDefaultReportRange = () => rangeFirst === rawData.first && rangeLast === rawData.last;
 function registerLine(id, lines, options = {}) {
   const host = document.getElementById(id);
   if (!host) return;
   let chart;
+  function refresh() {
+    const first = rangeFirst + chartOffset;
+    chart?.changeRange(first, rangeLast + chartOffset, isDefaultReportRange() ? 0 : first);
+  }
   function ensure() {
     if (!chart) {
       chart = mountLineChart(host, lines, options);
       if (chart) {
-        chart.changeRange(rangeFirst, rangeLast);
-        if (activeRangePreset && activeRangePreset !== 'all') chart.applyPreset(activeRangePreset);
+        refresh();
         chart.measureAndDraw();
         if (syncedHover && syncedHover.sourceHost !== host) chart.syncCursor(syncedHover.index);
       }
@@ -3267,9 +3362,9 @@ function registerLine(id, lines, options = {}) {
   }
   lineCharts.set(host, {
     ensure,
-    refresh: () => chart?.changeRange(rangeFirst, rangeLast),
+    refresh,
     syncCursor: index => chart?.syncCursor(index),
-    applyPreset: (preset, sourceHost) => { if (chart && (sourceHost || true)) chart.applyPreset(preset); },
+    applyPreset: preset => chart?.applyPreset(preset),
   });
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(([entry]) => {
@@ -3292,23 +3387,35 @@ function rangeDrawdowns(first, last) {
 }
 let updateCalendar = null;
 // @section summary
+// ai coding: 资产采用净资产口径；跨年全部视图合并历年累计收益与复利收益率 2026/12/31: 17:26
 const perWan = values => values.map(value => value == null ? null : Number((value / 10000).toFixed(2)));
+const pnlSeries = chartValues('p', data.p);
+const roiSeries = chartValues('r', data.r);
 registerLine('chartMaster', [
-  { name: '资产', values: perWan(data.a), unit: '万', color: ASSET, money: true, enabled: pageConfig.summary_series.asset },
-  { name: '收益', values: data.p, unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
-  { name: '收益率', values: data.r, unit: '%', color: LOSS, axis: 1, enabled: pageConfig.summary_series.roi }
+  { name: '资产', values: perWan(chartValues('a', data.o.map((value, i) => value ?? data.a[i]))), unit: '万', color: ASSET, money: true, enabled: pageConfig.summary_series.asset },
+  { name: '收益', allName: '累计收益', values: pnlSeries, allValues: buildCumulativePnl(pnlSeries), unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
+  { name: '收益率', allName: '累计收益率', values: roiSeries, allValues: buildCumulativeRoi(roiSeries), unit: '%', color: LOSS, axis: 1, compound: true, enabled: pageConfig.summary_series.roi }
 ], { grid: true, ranges: true, signed: true });
 // @endsection
 // @section drawdown
+// ai coding: 回撤沿合并后的净资产序列计算，跨年全部与当年视图无缝一致 2026/12/31: 17:26
 const drawdownValues = [];
+const drawdownAssets = chartValues('a', data.o);
 function refreshDrawdowns(first, last) {
-  rangeDrawdowns(first, last).forEach((value, index) => { drawdownValues[first + index] = value; });
+  drawdownValues.length = 0;
+  let peak = 0;
+  for (let i = first; i <= last; i++) {
+    const current = drawdownAssets[i] || 0;
+    peak = Math.max(current, peak);
+    drawdownValues[i] = peak ? (current - peak) / peak * 100 : 0;
+  }
 }
-refreshDrawdowns(rangeFirst, rangeLast);
-registerLine('chartDrawdown', [{ name: '回撤', values: drawdownValues, unit: '%', color: INK }], { area: true });
+registerLine('chartDrawdown', [{ name: '回撤', values: drawdownValues, unit: '%', color: INK }],
+  { area: true, setRange: refreshDrawdowns });
 // @endsection
 // @section position
-registerLine('chartPosition', [{ name: '仓位', values: data.w, unit: '%', color: INK }], { smartPadding: true });
+// ai coding: 仓位图加入历史年末仓位率 2026/12/31: 17:12
+registerLine('chartPosition', [{ name: '仓位', values: chartValues('w', data.w), unit: '%', color: INK }], { smartPadding: true });
 // @endsection
 // @section closed_range
 // ai coding: 日期切换时按区间计算清仓表现并更新原生横条 2026/12/21: 09:32
@@ -3440,10 +3547,12 @@ if (dateStart && dateEnd) {
     // @section closed
     renderClosed(history.closed, first, last);
     // @endsection
-    // @section drawdown
-    refreshDrawdowns(first, last);
-    // @endsection
-    lineCharts.forEach(chart => chart.refresh());
+    // ai coding: 手动筛选后全部指向所选区间，恢复默认区间时用年初至今 2026/12/31: 17:12
+    if (typeof isDefaultReportRange === 'function') {
+      activeRangePreset = isDefaultReportRange() ? 'ytd' : 'all';
+      syncedHover = null;
+      lineCharts.forEach(chart => chart.refresh());
+    }
     // @section calendar
     if (updateCalendar) updateCalendar('range');
     else loadFeature('calendar').catch(() => {});
@@ -4477,7 +4586,8 @@ def report_columns(snapshots, enabled):
     for short, field in fields.items():
         if short in used:
             columns[short] = [summary[field] if number(summary.get(field)) else None for summary in summaries]
-    if any(name in enabled for name in ("overview", "calendar", "drawdown", "stats")):
+    # ai coding: 为资产走势提供与概览相同的净资产列 2026/12/31: 17:12
+    if any(name in enabled for name in ("summary", "overview", "calendar", "drawdown", "stats")):
         columns["o"] = [overall_current(s) if number(overall_current(s)) else None for s in snapshots]
     # ai coding: 收益曲线只存绘图所需精度，单独保留最新原始盈亏供部署校验 2026/12/21: 09:36
     if "p" in columns:
@@ -4485,6 +4595,25 @@ def report_columns(snapshots, enabled):
     latest_pnl = summaries[-1].get("total_pnl")
     columns["total_pnl"] = latest_pnl if number(latest_pnl) else None
     return columns
+
+
+# ai coding: 读取早于首个日度快照的年末汇总，仅供走势图使用 2026/12/31: 17:12
+def chart_year_ends(config, before):
+    history = config.get("chart_year_ends")
+    if not isinstance(history, dict):
+        return []
+    points = []
+    for date, totals in sorted(history.items()):
+        if date >= before or not re.fullmatch(r"[0-9]{4}-12-31", date) or not isinstance(totals, dict):
+            continue
+        point = {"d": date}
+        for column, field in (("a", "net_assets"), ("p", "investment_pnl"), ("r", "roi"), ("w", "position")):
+            value = totals.get(field)
+            if number(value):
+                point[column] = round(value / 10000, 2) if column == "p" else value
+        if len(point) > 1:
+            points.append(point)
+    return points
 
 
 # ai coding: 生成静态统计摘要与清仓横条，可选历史只保留计算所需字段 2026/12/21: 09:32
@@ -4767,11 +4896,14 @@ def build_report(snapshots, stats, project, public_dir):
     report_day = generated_at.date().isoformat()
     year_start = f"{generated_at.year}-01-01"
     indices = [index for index, snapshot in enumerate(snapshots) if year_start <= snapshot["date"] <= report_day]
+    # ai coding: 当年暂无快照时，以最近有数据的年份作为默认年初至今 2026/12/31: 17:12
     if not indices:
         indices = [index for index, snapshot in enumerate(snapshots) if snapshot["date"] <= report_day]
         if not indices:
             indices = list(range(len(snapshots)))
-        year_start = snapshots[indices[0]]["date"]
+        latest_year = snapshots[indices[-1]]["date"][:4]
+        indices = [index for index in indices if snapshots[index]["date"].startswith(latest_year)]
+        year_start = f"{latest_year}-01-01"
         report_day = max(report_day, snapshots[indices[-1]]["date"])
     first, last = indices[0], indices[-1]
     visible = snapshots[first:last + 1]
@@ -4812,6 +4944,10 @@ def build_report(snapshots, stats, project, public_dir):
         export_source = f"const exportThumbnails={compact_json(thumbs)};\n" + EXPORT_SCRIPT
         features["export"] = write_feature(feature_dir, "export", export_source)
     raw_data = {"columns": report_columns(snapshots, enabled), "first": first, "last": last, "features": features}
+    # ai coding: 单独下发图表年末数据，避免混入日度快照、日期筛选或日历 2026/12/31: 17:12
+    has_line_charts = any(name in enabled for name in ("summary", "position", "drawdown"))
+    if has_line_charts:
+        raw_data["yearEnds"] = chart_year_ends(config, snapshots[0]["date"])
     active_history = set()
     if show_dates:
         name = write_history(snapshots, enabled, colors, public_dir / "data")
@@ -4978,7 +5114,8 @@ def build_report(snapshots, stats, project, public_dir):
     switches = [*enabled, *(["date_filter"] if show_dates else [])]
     if show_dates and "closed" in enabled:
         switches.append("closed_range")
-    if any(name in enabled for name in ("summary", "position", "drawdown")):
+    # ai coding: 按同一条件启用折线脚本与年末数据 2026/12/31: 17:12
+    if has_line_charts:
         switches.append("line_charts")
     html = re.sub(r"__[A-Z_]+__", lambda match: str(substitutions[match[0]]), optimize_template(template, switches))
     output_file = project / "report.html"

@@ -45,6 +45,12 @@
     "pnl": false,
     "roi": true
   },
+  "chart_year_ends": {
+    "2022-12-31": {"net_assets": 183500, "investment_pnl": 1100, "roi": 0.6, "position": 37.8},
+    "2023-12-31": {"net_assets": 535900, "investment_pnl": 27800, "roi": 5.2, "position": 61.9},
+    "2024-12-31": {"net_assets": 865000, "investment_pnl": 140000, "roi": 24.0, "position": 88.2},
+    "2025-12-31": {"net_assets": 2505000, "investment_pnl": 1523000, "roi": 164.9, "position": 100.3}
+  },
   "annual_returns_history": {
     "2022": 0.58,
     "2023": 5.23,
