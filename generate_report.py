@@ -2019,10 +2019,20 @@ const lineCharts = new Map();
 // ai coding: 折线合并年末单点与日度快照，共享年初至今默认窗口 2026/12/31: 17:12
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const yearEnds = rawData.yearEnds || [];
-const chartOffset = yearEnds.length;
-const chartDates = [...yearEnds.map(point => point.d), ...data.d];
+// ai coding: 按日期顺序归并年末锚点与历年快照，支持任意跨年截图穿插 2026/12/31: 20:50
+const chartTimeline = [
+  ...yearEnds.map(point => ({ d: point.d, yearEnd: point, snapIdx: -1 })),
+  ...data.d.map((d, snapIdx) => ({ d, yearEnd: null, snapIdx })),
+].sort((a, b) => a.d.localeCompare(b.d));
+const snapToChart = new Array(data.d.length);
+chartTimeline.forEach((entry, ci) => {
+  if (entry.snapIdx >= 0) snapToChart[entry.snapIdx] = ci;
+});
+const chartDates = chartTimeline.map(entry => entry.d);
 const dayNums = chartDates.map(s => Date.parse(s + 'T00:00:00Z') / 86400000);
-const chartValues = (key, values) => [...yearEnds.map(point => point[key] ?? null), ...values];
+const chartValues = (key, values) => chartTimeline.map(entry =>
+  entry.snapIdx >= 0 ? (values[entry.snapIdx] ?? null) : (entry.yearEnd[key] ?? null)
+);
 // ai coding: 跨年全部视图按自然年串联累计收益与复利收益率，形成连续曲线 2026/12/31: 17:26
 const buildCumulativePnl = values => {
   let completed = 0, prevYear = null, lastInYear = 0;
@@ -2611,7 +2621,7 @@ function mountLineChart(host, lines, options) {
       let prevP = null;
       for (let p = drawLo; p <= drawHi; p++) {
         const v = vals[p];
-        if (!Number.isFinite(v)) { prevP = null; continue; }
+        if (!Number.isFinite(v)) continue;
         if (prevP != null) {
           const isGap = dayNums[p] - dayNums[prevP] > 10;
           ctx.globalAlpha = isGap ? alpha * 0.48 : alpha;
@@ -2628,7 +2638,7 @@ function mountLineChart(host, lines, options) {
     }
     ctx.restore();
 
-    // ai coding: 年末锚点保留标记便于辨识历史节点，极值点统一参与避让排布 2026/12/31: 17:26
+    // ai coding: 稀疏历史节点保留标记便于辨识（密集段免叠压），极值点统一参与避让排布 2026/12/31: 20:50
     const allMarkers = [];
     const yearEndMarkers = [];
     const extremeGroups = [];
@@ -2639,12 +2649,19 @@ function mountLineChart(host, lines, options) {
       const axis = line.axis || 0;
       const visLo = Math.max(start, Math.floor(animLow));
       const visHi = Math.min(end, Math.ceil(animHigh));
-      for (let p = visLo; p < chartOffset && p <= visHi; p++) {
-        const value = vals[p];
-        if (!Number.isFinite(value) || p === min || p === max) continue;
+      const validPs = [];
+      for (let p = visLo; p <= visHi; p++) {
+        if (Number.isFinite(vals[p])) validPs.push(p);
+      }
+      for (let k = 0; k < validPs.length; k++) {
+        const p = validPs[k];
+        if (p >= periodStart || p === min || p === max) continue;
+        const prevGap = k > 0 ? dayNums[p] - dayNums[validPs[k - 1]] : Infinity;
+        const nextGap = k + 1 < validPs.length ? dayNums[validPs[k + 1]] - dayNums[p] : Infinity;
+        if (prevGap <= 10 || nextGap <= 10) continue;
         const x = px(p);
         if (x < pLeft - 2 || x > pRight + 2) continue;
-        yearEndMarkers.push({ x, y: py(value, axis), color: line.color, alpha });
+        yearEndMarkers.push({ x, y: py(vals[p], axis), color: line.color, alpha });
       }
       const pts = min === max ? [{ p: max, isMax: true }] : [{ p: max, isMax: true }, { p: min, isMax: false }];
       for (const { p, isMax } of pts) {
@@ -3001,25 +3018,34 @@ function mountLineChart(host, lines, options) {
       for (const { line } of visible) {
         const vals = seriesValues(line);
         const v0 = vals[lo], v1 = vals[hi];
-        if (!Number.isFinite(v0) || !Number.isFinite(v1)) continue;
-        const delta = seriesDelta(line, v0, v1);
         const item = makeEl('span', 'line-reading-item');
         const sw = makeEl('i', 'line-reading-swatch');
         sw.style.background = line.color;
         item.append(sw, makeEl('span', 'line-reading-name', seriesName(line)));
-        item.append(makeEl('span', 'line-reading-delta ' + colorClass(delta), fmtDelta(delta, line.unit)));
+        if (!Number.isFinite(v0) || !Number.isFinite(v1)) {
+          item.append(makeEl('span', 'line-reading-val', '—'));
+        } else {
+          const delta = seriesDelta(line, v0, v1);
+          item.append(makeEl('span', 'line-reading-delta ' + colorClass(delta), fmtDelta(delta, line.unit)));
+        }
         nodes.push(item);
       }
-      if (options.ranges && data.o && lo >= chartOffset) {
-        let peak = 0, maxDd = 0;
+      if (options.ranges && data.o) {
+        let allSnaps = true;
         for (let p = lo; p <= hi; p++) {
-          const cur = data.o[p - chartOffset] || 0;
-          if (cur > peak) peak = cur;
-          if (peak > 0) maxDd = Math.min(maxDd, (cur - peak) / peak * 100);
+          if (chartTimeline[p].snapIdx < 0) { allSnaps = false; break; }
         }
-        const ddItem = makeEl('span', 'line-reading-item');
-        ddItem.append(makeEl('span', 'line-reading-name', '区间回撤'), makeEl('span', 'line-reading-delta down', maxDd.toFixed(2) + '%'));
-        nodes.push(ddItem);
+        if (allSnaps) {
+          let peak = 0, maxDd = 0;
+          for (let p = lo; p <= hi; p++) {
+            const cur = data.o[chartTimeline[p].snapIdx] || 0;
+            if (cur > peak) peak = cur;
+            if (peak > 0) maxDd = Math.min(maxDd, (cur - peak) / peak * 100);
+          }
+          const ddItem = makeEl('span', 'line-reading-item');
+          ddItem.append(makeEl('span', 'line-reading-name', '区间回撤'), makeEl('span', 'line-reading-delta down', maxDd.toFixed(2) + '%'));
+          nodes.push(ddItem);
+        }
       }
       if (brush.pinned) nodes.push(makeEl('span', 'line-reading-badge', '点击清除'));
       reading.replaceChildren(...nodes);
@@ -3034,10 +3060,14 @@ function mountLineChart(host, lines, options) {
     for (const { line } of visible) {
       const vals = seriesValues(line);
       const v = vals[activeIdx];
-      if (!Number.isFinite(v)) continue;
       const item = makeEl('span', 'line-reading-item');
       const sw = makeEl('i', 'line-reading-swatch');
       sw.style.background = line.color;
+      if (!Number.isFinite(v)) {
+        item.append(sw, makeEl('span', 'line-reading-name', seriesName(line)), makeEl('span', 'line-reading-val', '—'));
+        nodes.push(item);
+        continue;
+      }
       item.append(sw, makeEl('span', 'line-reading-name', seriesName(line)), makeEl('span', 'line-reading-val', fmtValue(v, line)));
       const hideOriginDelta = cumulative && line.allValues && low === 0;
       if (!hideOriginDelta && activeIdx > low && Number.isFinite(vals[low]) && visible.length <= 2) {
@@ -3346,8 +3376,9 @@ function registerLine(id, lines, options = {}) {
   if (!host) return;
   let chart;
   function refresh() {
-    const first = rangeFirst + chartOffset;
-    chart?.changeRange(first, rangeLast + chartOffset, isDefaultReportRange() ? 0 : first);
+    const first = snapToChart[rangeFirst];
+    const last = snapToChart[rangeLast];
+    chart?.changeRange(first, last, isDefaultReportRange() ? 0 : first);
   }
   function ensure() {
     if (!chart) {
@@ -4597,14 +4628,14 @@ def report_columns(snapshots, enabled):
     return columns
 
 
-# ai coding: 读取早于首个日度快照的年末汇总，仅供走势图使用 2026/12/31: 17:12
-def chart_year_ends(config, before):
+# ai coding: 读取尚未有完整快照的年末汇总，仅供走势图补齐跨年节点 2026/12/31: 20:50
+def chart_year_ends(config, existing_dates):
     history = config.get("chart_year_ends")
     if not isinstance(history, dict):
         return []
     points = []
     for date, totals in sorted(history.items()):
-        if date >= before or not re.fullmatch(r"[0-9]{4}-12-31", date) or not isinstance(totals, dict):
+        if date in existing_dates or not re.fullmatch(r"[0-9]{4}-12-31", date) or not isinstance(totals, dict):
             continue
         point = {"d": date}
         for column, field in (("a", "net_assets"), ("p", "investment_pnl"), ("r", "roi"), ("w", "position")):
@@ -4947,7 +4978,7 @@ def build_report(snapshots, stats, project, public_dir):
     # ai coding: 单独下发图表年末数据，避免混入日度快照、日期筛选或日历 2026/12/31: 17:12
     has_line_charts = any(name in enabled for name in ("summary", "position", "drawdown"))
     if has_line_charts:
-        raw_data["yearEnds"] = chart_year_ends(config, snapshots[0]["date"])
+        raw_data["yearEnds"] = chart_year_ends(config, {s["date"] for s in snapshots})
     active_history = set()
     if show_dates:
         name = write_history(snapshots, enabled, colors, public_dir / "data")
