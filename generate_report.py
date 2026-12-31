@@ -2638,7 +2638,9 @@ function mountLineChart(host, lines, options) {
     }
     ctx.restore();
 
-    // ai coding: 稀疏历史节点保留标记便于辨识（密集段免叠压），极值点统一参与避让排布 2026/12/31: 20:50
+    // ai coding: 每年12月31日强制标为亮红点，其余稀疏历史节点保留主题色标记 2026/12/31: 22:22
+    const yearEndDotColor = '#ff2a2a';
+    const isDec31 = p => chartDates[p]?.endsWith('-12-31');
     const allMarkers = [];
     const yearEndMarkers = [];
     const extremeGroups = [];
@@ -2655,20 +2657,24 @@ function mountLineChart(host, lines, options) {
       }
       for (let k = 0; k < validPs.length; k++) {
         const p = validPs[k];
-        if (p >= periodStart || p === min || p === max) continue;
-        const prevGap = k > 0 ? dayNums[p] - dayNums[validPs[k - 1]] : Infinity;
-        const nextGap = k + 1 < validPs.length ? dayNums[validPs[k + 1]] - dayNums[p] : Infinity;
-        if (prevGap <= 10 || nextGap <= 10) continue;
+        if (p === min || p === max) continue;
+        const dec31 = isDec31(p);
+        if (!dec31) {
+          if (p >= periodStart) continue;
+          const prevGap = k > 0 ? dayNums[p] - dayNums[validPs[k - 1]] : Infinity;
+          const nextGap = k + 1 < validPs.length ? dayNums[validPs[k + 1]] - dayNums[p] : Infinity;
+          if (prevGap <= 10 || nextGap <= 10) continue;
+        }
         const x = px(p);
         if (x < pLeft - 2 || x > pRight + 2) continue;
-        yearEndMarkers.push({ x, y: py(vals[p], axis), color: line.color, alpha });
+        yearEndMarkers.push({ x, y: py(vals[p], axis), color: line.color, alpha, yearEnd: dec31 });
       }
       const pts = min === max ? [{ p: max, isMax: true }] : [{ p: max, isMax: true }, { p: min, isMax: false }];
       for (const { p, isMax } of pts) {
         const x = px(p);
         if (x < pLeft - 2 || x > pRight + 2) continue;
         const y = py(vals[p], axis);
-        allMarkers.push({ p, isMax, x, y, color: line.color, alpha, text: fmtValue(vals[p], line) });
+        allMarkers.push({ p, isMax, x, y, color: line.color, alpha, text: fmtValue(vals[p], line), yearEnd: isDec31(p) });
       }
     }
     const sortedMarkers = [...allMarkers].sort((a, b) => (b.isMax - a.isMax) || (a.x - b.x) || (a.y - b.y));
@@ -2798,12 +2804,16 @@ function mountLineChart(host, lines, options) {
       ctx.restore();
     }
 
-    // ai coding: 按主题绘制极值与年末点 2026/12/31: 17:12
-    for (const m of markers) {
+    // ai coding: 每年12月31日以亮红方块置于顶层绘制，其余节点沿用主题标记 2026/12/31: 22:29
+    const drawMarker = m => {
       ctx.save();
       ctx.globalAlpha = m.alpha;
       ctx.fillStyle = paperColor;
-      if (squareMarkers) {
+      if (m.yearEnd) {
+        ctx.fillRect(m.x - 5, m.y - 5, 10, 10);
+        ctx.fillStyle = yearEndDotColor;
+        ctx.fillRect(m.x - 3.5, m.y - 3.5, 7, 7);
+      } else if (squareMarkers) {
         ctx.fillRect(m.x - 4.5, m.y - 4.5, 9, 9);
         ctx.fillStyle = m.color;
         ctx.fillRect(m.x - 3, m.y - 3, 6, 6);
@@ -2813,7 +2823,9 @@ function mountLineChart(host, lines, options) {
         ctx.beginPath(); ctx.arc(m.x, m.y, 2.8, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
-    }
+    };
+    for (const m of markers) if (!m.yearEnd) drawMarker(m);
+    for (const m of markers) if (m.yearEnd) drawMarker(m);
 
     // Ink-ruled single/merged min/max tag cards
     for (const card of cardsToDraw) {
@@ -2960,16 +2972,18 @@ function mountLineChart(host, lines, options) {
     }
 
     // 3-layer magnetic dot per visible series
+    const activeDec31 = chartDates[activeIdx]?.endsWith('-12-31');
     for (const { line, alpha } of visible) {
       const v = seriesValues(line)[activeIdx];
       if (!Number.isFinite(v)) continue;
       const axis = line.axis || 0;
       const dy = py(v, axis);
-      const [lr, lg, lb] = hexToRgb(line.color);
+      const dotColor = activeDec31 ? '#ff2a2a' : line.color;
+      const [lr, lg, lb] = hexToRgb(dotColor);
       const scale = 0.88 + 0.12 * animAlpha;
       const hs = 9 * scale, ps = 5 * scale, cs = 3.2 * scale;
       ctx.fillStyle = `rgba(${lr},${lg},${lb},${(0.18 * animAlpha * alpha).toFixed(3)})`;
-      if (squareMarkers) {
+      if (squareMarkers || activeDec31) {
         ctx.fillRect(cx - hs, dy - hs, hs * 2, hs * 2);
         ctx.fillStyle = paperColor;
         ctx.globalAlpha = animAlpha * alpha;
@@ -2977,15 +2991,15 @@ function mountLineChart(host, lines, options) {
         ctx.strokeStyle = inkColor;
         ctx.lineWidth = 1;
         ctx.strokeRect(cx - ps, dy - ps, ps * 2, ps * 2);
-        ctx.fillStyle = line.color;
+        ctx.fillStyle = dotColor;
         ctx.fillRect(cx - cs, dy - cs, cs * 2, cs * 2);
       } else {
         ctx.beginPath(); ctx.arc(cx, dy, 10.5 * scale, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = paperColor;
         ctx.globalAlpha = animAlpha * alpha;
-        ctx.beginPath(); ctx.arc(cx, dy, 5.2 * scale, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = line.color;
-        ctx.beginPath(); ctx.arc(cx, dy, 3.3 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, dy, 5.4 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = dotColor;
+        ctx.beginPath(); ctx.arc(cx, dy, 3.6 * scale, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
