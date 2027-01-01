@@ -1427,6 +1427,9 @@ body[data-money-visible="true"] .money-mask,[hidden]{display:none!important;}
 .line-range-btn:last-child{border-right:0;}
 .line-range-btn:hover{color:var(--ink);}
 .line-range-btn:active{transform:translateY(1px);}
+.line-range-btn:disabled{opacity:.36;cursor:not-allowed;}
+.line-range-btn:disabled:hover{color:var(--ink-2);}
+.line-range-btn:disabled:active{transform:none;}
 .line-range-btn[aria-pressed="true"]{color:var(--ctrl-active-ink);font-weight:700;}
 .line-range-meta{font-family:var(--font-outlier);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;}
 .line-reset-btn{border:var(--ht-pic-border);border-radius:var(--ctrl-radius);background:var(--plate);color:var(--ink);font:inherit;font-size:11px;font-weight:600;padding:5px 10px;cursor:pointer;transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-micro) var(--ease-out);}
@@ -2063,7 +2066,10 @@ const buildCumulativeRoi = values => {
   });
 };
 let syncedHover = null;
-let activeRangePreset = 'ytd';
+const reportYear = rawData.reportYear || Number(data.d[rawData.last].slice(0, 4));
+const hasReportYearData = data.d.some(d => d.startsWith(String(reportYear) + '-'));
+const defaultRangePreset = hasReportYearData ? 'ytd' : data.d[rawData.last].slice(0, 4);
+let activeRangePreset = defaultRangePreset;
 const syncChartCursor = (sourceHost, index) => {
   syncedHover = index == null ? null : { sourceHost, index };
   lineCharts.forEach((entry, host) => {
@@ -2120,8 +2126,8 @@ function mountLineChart(host, lines, options) {
   overlayCanvas.setAttribute('aria-hidden', 'true');
   plot.replaceChildren(baseCanvas, overlayCanvas);
 
-  // ai coding: 区分报告区间、全部可用区间以及当前预设视图 2026/12/31: 17:12
-  let periodStart, fullStart, presetLow;
+  // ai coding: 区分报告区间、全部可用区间以及当前预设起止位置 2027/01/01: 10:55
+  let periodStart, periodEnd, fullStart, fullEnd, presetLow, presetHigh;
   let start, end, low, high, animLow, animHigh;
   let index, cursorActive = false, externalIndex = null;
   let width = 0, height = 0, dpr = 1;
@@ -2142,7 +2148,7 @@ function mountLineChart(host, lines, options) {
   const seriesValues = line => (isCumulative() && line.allValues) ? line.allValues : line.values;
   const seriesName = line => (isCumulative() && line.allName) ? line.allName : line.name;
   const seriesDelta = (line, v0, v1) => {
-    if (isCumulative() && line.compound) {
+    if (line.compound) {
       const base = 1 + v0 / 100;
       if (base > 0) return ((1 + v1 / 100) / base - 1) * 100;
     }
@@ -2216,30 +2222,54 @@ function mountLineChart(host, lines, options) {
     const parsed = parseRgbTriplet(rawBg);
     bgRgb = rawBg && rawBg !== 'transparent' && !rawBg.endsWith(', 0)') ? parsed : hexToRgb(paperColor);
   }
-  // ai coding: 始终列出五个时间选项并计算各自起点 2026/12/31: 17:12
+  // ai coding: 列出快捷时间窗及 2026 起历年独立按钮，当年暂无快照时禁用年初至今 2027/01/01: 10:55
   function computePresets() {
-    const endDay = dayNums[end];
-    const endYear = chartDates[end].slice(0, 4);
+    const endDay = dayNums[periodEnd];
+    const endYear = chartDates[periodEnd].slice(0, 4);
     const findFrom = minDay => {
-      for (let i = periodStart; i <= end; i++) if (dayNums[i] >= minDay) return i;
-      return end;
+      for (let i = periodStart; i <= periodEnd; i++) if (dayNums[i] >= minDay) return i;
+      return periodEnd;
     };
-    return [
-      { id: '1m', label: '1月', first: findFrom(endDay - 31) },
-      { id: '3m', label: '3月', first: findFrom(endDay - 92) },
-      { id: '6m', label: '6月', first: findFrom(endDay - 183) },
-      { id: 'ytd', label: '年初至今', first: findFrom(Date.parse(endYear + '-01-01T00:00:00Z') / 86400000) },
-      { id: 'all', label: '全部', first: fullStart },
+    const defs = [
+      { id: '1m', label: '1月', start: periodStart, end: periodEnd, first: findFrom(endDay - 31), last: periodEnd },
+      { id: '3m', label: '3月', start: periodStart, end: periodEnd, first: findFrom(endDay - 92), last: periodEnd },
+      { id: '6m', label: '6月', start: periodStart, end: periodEnd, first: findFrom(endDay - 183), last: periodEnd },
+      {
+        id: 'ytd',
+        label: '年初至今',
+        start: periodStart,
+        end: periodEnd,
+        first: findFrom(Date.parse(endYear + '-01-01T00:00:00Z') / 86400000),
+        last: periodEnd,
+        disabled: isDefaultReportRange() && !hasReportYearData,
+      },
     ];
+    if (isDefaultReportRange()) {
+      const yearBounds = new Map();
+      for (let i = 0; i < data.d.length; i++) {
+        const y = Number(data.d[i].slice(0, 4));
+        if (y < 2026 || y >= reportYear) continue;
+        const ci = snapToChart[i];
+        if (!yearBounds.has(y)) yearBounds.set(y, { first: ci, last: ci });
+        else yearBounds.get(y).last = ci;
+      }
+      for (const [y, b] of [...yearBounds.entries()].sort((a, b) => a[0] - b[0])) {
+        defs.push({ id: String(y), label: String(y), start: b.first, end: b.last, first: b.first, last: b.last });
+      }
+    }
+    defs.push({ id: 'all', label: '全部', start: fullStart, end: fullEnd, first: fullStart, last: fullEnd });
+    return defs;
   }
   function syncRangeUi(instant = false) {
     if (!rangesBar) return;
-    const isPresetWindow = low === presetLow && high === end;
+    const isPresetWindow = low === presetLow && high === presetHigh;
     if (resetBtn) resetBtn.hidden = isPresetWindow && !brush;
-    if (rangeMeta) rangeMeta.textContent = `${dateLabel(chartDates[low])} – ${dateLabel(chartDates[high])} · ${high - low + 1}点`;
+    const showYear = spansYears() || chartDates[low].slice(0, 4) !== String(reportYear);
+    const metaFmt = date => showYear ? date : date.slice(5).replace('-', '/');
+    if (rangeMeta) rangeMeta.textContent = `${metaFmt(chartDates[low])} – ${metaFmt(chartDates[high])} · ${high - low + 1}点`;
     let activeBtn = null;
     presetButtons.forEach(btn => {
-      const pressed = isPresetWindow && btn.dataset.preset === activeRangePreset;
+      const pressed = !btn.disabled && isPresetWindow && btn.dataset.preset === activeRangePreset;
       btn.setAttribute('aria-pressed', String(pressed));
       if (pressed) activeBtn = btn;
     });
@@ -2270,15 +2300,19 @@ function mountLineChart(host, lines, options) {
     rangePill.className = 'line-range-pill';
     rangePill.setAttribute('aria-hidden', 'true');
     rangeGroup.append(rangePill);
-    // ai coding: 切换预设同步至所有折线，重置返回当前预设 2026/12/31: 17:12
+    // ai coding: 切换预设同步至所有折线，无数据当年禁用年初至今 2027/01/01: 10:55
     presetButtons = defs.map(def => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'line-range-btn';
       btn.dataset.preset = def.id;
       btn.textContent = def.label;
-      btn.setAttribute('aria-pressed', String(def.id === activeRangePreset));
-      btn.onclick = () => syncChartWindow(def.id);
+      if (def.disabled) {
+        btn.disabled = true;
+        btn.title = `${reportYear}年暂无快照数据`;
+      }
+      btn.setAttribute('aria-pressed', String(!def.disabled && def.id === activeRangePreset));
+      btn.onclick = () => { if (!btn.disabled) syncChartWindow(def.id); };
       rangeGroup.append(btn);
       return btn;
     });
@@ -2333,13 +2367,19 @@ function mountLineChart(host, lines, options) {
     targetScales = computeTargetScales();
     currScales = targetScales.map(s => [...s]);
   }
-  // ai coding: 初始化和刷新沿用共享预设，全部扩展至报告默认区间之前并更新回撤基准 2026/12/31: 17:12
+  // ai coding: 按预设起止边界切换当年、指定自然年或跨年全部窗口 2027/01/01: 10:55
   function setPresetWindow(preset) {
-    const match = computePresets().find(def => def.id === preset);
-    start = preset === 'all' ? fullStart : periodStart;
+    const defs = computePresets();
+    const match = defs.find(def => def.id === preset && !def.disabled)
+      || defs.find(def => !def.disabled)
+      || defs[defs.length - 1];
+    activeRangePreset = match.id;
+    start = match.start;
+    end = match.end;
     low = presetLow = match.first;
-    high = end;
+    high = presetHigh = match.last;
     options.setRange?.(start, end);
+    options.onWindowChange?.(low, high, start, end);
     zoomWidth = Math.max(1, high - low);
     index = defaultIndex();
     cursorActive = false;
@@ -2348,8 +2388,9 @@ function mountLineChart(host, lines, options) {
   }
   function changeRange(first, last, earliest) {
     periodStart = first;
+    periodEnd = last;
     fullStart = earliest;
-    end = last;
+    fullEnd = last;
     setPresetWindow(activeRangePreset);
     animLow = low;
     animHigh = high;
@@ -2660,7 +2701,7 @@ function mountLineChart(host, lines, options) {
         if (p === min || p === max) continue;
         const dec31 = isDec31(p);
         if (!dec31) {
-          if (p >= periodStart) continue;
+          if (!isCumulative() || chartDates[p] >= '2026-01-01') continue;
           const prevGap = k > 0 ? dayNums[p] - dayNums[validPs[k - 1]] : Infinity;
           const nextGap = k + 1 < validPs.length ? dayNums[validPs[k + 1]] - dayNums[p] : Infinity;
           if (prevGap <= 10 || nextGap <= 10) continue;
@@ -3213,6 +3254,7 @@ function mountLineChart(host, lines, options) {
     targetScales = computeTargetScales();
     if (prefersReducedMotion()) currScales = targetScales.map(s => [...s]);
     baseDirty = true;
+    options.onWindowChange?.(low, high, start, end);
     syncRangeUi();
     kick();
   }
@@ -3291,7 +3333,7 @@ function mountLineChart(host, lines, options) {
   });
   // ai coding: 双击重置到用户最后选择的时间预设 2026/12/31: 17:12
   plot.addEventListener('dblclick', () => {
-    if (brush || low !== presetLow || high !== end) {
+    if (brush || low !== presetLow || high !== presetHigh) {
       syncChartWindow(activeRangePreset);
     }
   });
@@ -3432,15 +3474,72 @@ function rangeDrawdowns(first, last) {
 }
 let updateCalendar = null;
 // @section summary
-// ai coding: 资产采用净资产口径；跨年全部视图合并历年累计收益与复利收益率 2026/12/31: 17:26
+// ai coding: 资产采用净资产口径；跨年全部视图合并历年累计收益与复利收益率，并联动更新概览指标 2027/01/01: 10:59
 const perWan = values => values.map(value => value == null ? null : Number((value / 10000).toFixed(2)));
+const assetRaw = chartValues('a', data.o.map((value, i) => value ?? data.a[i]));
 const pnlSeries = chartValues('p', data.p);
+const cumPnlSeries = buildCumulativePnl(pnlSeries);
 const roiSeries = chartValues('r', data.r);
+const cumRoiSeries = buildCumulativeRoi(roiSeries);
+function fmtWan(val) {
+  if (!Number.isFinite(val)) return '—';
+  const wan = val / 10000;
+  if (Math.abs(wan) >= 1) {
+    return wan.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace(/\.0$/, '') + '万';
+  }
+  return Math.round(val).toLocaleString('en-US');
+}
+function setOverviewMoney(id, text, cls = '') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'val ' + cls;
+  if (text === '—') {
+    el.textContent = '—';
+    return;
+  }
+  const mv = el.querySelector('.money-value');
+  if (mv) mv.textContent = text;
+  else el.innerHTML = `<span class="money-value">${text}</span><span class="money-mask">—</span>`;
+}
+function updateOverview(low, high, start, end) {
+  if (!document.getElementById('strip')) return;
+  const cumulative = chartDates[start].slice(0, 4) !== chartDates[end].slice(0, 4);
+  const startsAtYear = low === 0 || chartDates[low - 1].slice(0, 4) !== chartDates[low].slice(0, 4);
+  const pArr = cumulative ? cumPnlSeries : pnlSeries;
+  const rArr = cumulative ? cumRoiSeries : roiSeries;
+  const pHi = pArr[high], pLo = pArr[low];
+  const rHi = rArr[high], rLo = rArr[low];
+  const useOriginTotal = cumulative ? (low === 0) : startsAtYear;
+  const pnlWan = useOriginTotal ? pHi : (Number.isFinite(pHi) && Number.isFinite(pLo) ? pHi - pLo : pHi);
+  let roiVal = rHi;
+  if (!useOriginTotal) {
+    if (Number.isFinite(rHi) && Number.isFinite(rLo) && (1 + rLo / 100) > 0) {
+      roiVal = ((1 + rHi / 100) / (1 + rLo / 100) - 1) * 100;
+    } else if (Number.isFinite(rHi) && Number.isFinite(rLo)) {
+      roiVal = rHi - rLo;
+    }
+  }
+  let peak = 0, maxDd = 0;
+  for (let i = low; i <= high; i++) {
+    const cur = assetRaw[i] || 0;
+    if (cur > peak) peak = cur;
+    if (peak > 0) maxDd = Math.min(maxDd, (cur - peak) / peak * 100);
+  }
+  setOverviewMoney('overviewAssets', fmtWan(assetRaw[high]), '');
+  setOverviewMoney('overviewPnl', Number.isFinite(pnlWan) ? fmtWan(pnlWan * 10000) : '—', colorClass(pnlWan));
+  const roiEl = document.getElementById('overviewRoi');
+  if (roiEl) {
+    roiEl.textContent = fmtPct(roiVal);
+    roiEl.className = 'val ' + colorClass(roiVal);
+  }
+  const ddEl = document.getElementById('overviewDrawdown');
+  if (ddEl) ddEl.textContent = high > low ? maxDd.toFixed(2) + '%' : '—';
+}
 registerLine('chartMaster', [
-  { name: '资产', values: perWan(chartValues('a', data.o.map((value, i) => value ?? data.a[i]))), unit: '万', color: ASSET, money: true, enabled: pageConfig.summary_series.asset },
-  { name: '收益', allName: '累计收益', values: pnlSeries, allValues: buildCumulativePnl(pnlSeries), unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
-  { name: '收益率', allName: '累计收益率', values: roiSeries, allValues: buildCumulativeRoi(roiSeries), unit: '%', color: LOSS, axis: 1, compound: true, enabled: pageConfig.summary_series.roi }
-], { grid: true, ranges: true, signed: true });
+  { name: '资产', values: perWan(assetRaw), unit: '万', color: ASSET, money: true, enabled: pageConfig.summary_series.asset },
+  { name: '收益', allName: '累计收益', values: pnlSeries, allValues: cumPnlSeries, unit: '万', color: PROFIT, money: true, enabled: pageConfig.summary_series.pnl },
+  { name: '收益率', allName: '累计收益率', values: roiSeries, allValues: cumRoiSeries, unit: '%', color: LOSS, axis: 1, compound: true, enabled: pageConfig.summary_series.roi }
+], { grid: true, ranges: true, signed: true, onWindowChange: updateOverview });
 // @endsection
 // @section drawdown
 // ai coding: 回撤沿合并后的净资产序列计算，跨年全部与当年视图无缝一致 2026/12/31: 17:26
@@ -3594,7 +3693,7 @@ if (dateStart && dateEnd) {
     // @endsection
     // ai coding: 手动筛选后全部指向所选区间，恢复默认区间时用年初至今 2026/12/31: 17:12
     if (typeof isDefaultReportRange === 'function') {
-      activeRangePreset = isDefaultReportRange() ? 'ytd' : 'all';
+      activeRangePreset = isDefaultReportRange() ? defaultRangePreset : 'all';
       syncedHover = null;
       lineCharts.forEach(chart => chart.refresh());
     }
@@ -4312,12 +4411,23 @@ def overview_html(snapshot, max_dd):
     summary = snapshot["summary"]
     assets = overall_current(snapshot)
     pnl, roi = summary.get("total_pnl"), summary.get("total_roi")
+    # ai coding: 跨年首日（文档年初尚未更新）静态概览与默认「年初至今」窗口一致，按结转基数展示当年收益；
+    # 自期初累计口径保留在 title 提示 2027/01/01: 12:20
+    carry = summary.get("carry_base")
+    if number(carry) and number(assets):
+        ytd_pnl = round(assets - carry, 2)
+        ytd_roi = round(ytd_pnl / carry * 100, 2)
+        pnl_title = f' title="自期初累计：{fmt_wan(summary.get("total_pnl"))}（{report_rate(summary.get("total_roi"))}）"'
+        roi_title = pnl_title
+        pnl, roi = ytd_pnl, ytd_roi
+    else:
+        pnl_title = roi_title = ""
     return "".join(
         f'<div class="cell"><div class="num">{name}</div><div class="val {color}"{attr}>{value}</div></div>'
         for name, value, color, attr in (
-            ("持仓总资产", money_text(fmt_wan(assets if assets is not None else summary.get("holdings_current"))), "", ""),
-            ("区间收益", money_text(fmt_wan(pnl)), tone(pnl), ""),
-            ("区间收益率", report_rate(roi), tone(roi), ""),
+            ("持仓总资产", money_text(fmt_wan(assets if assets is not None else summary.get("holdings_current"))), "", ' id="overviewAssets"'),
+            ("区间收益", money_text(fmt_wan(pnl)), tone(pnl), ' id="overviewPnl"' + pnl_title),
+            ("区间收益率", report_rate(roi), tone(roi), ' id="overviewRoi"' + roi_title),
             ("最大回撤", f"{max_dd:.2f}%" if max_dd is not None else "—", "down", ' id="overviewDrawdown"'),
         )
     )
@@ -4631,12 +4741,36 @@ def report_columns(snapshots, enabled):
     for short, field in fields.items():
         if short in used:
             columns[short] = [summary[field] if number(summary.get(field)) else None for summary in summaries]
+    # ai coding: 收益/收益率曲线改为「自然年内」口径：以每年年初整体市值为基数（跨年结转 carry_base 优先，
+    # 否则取该年首条快照整体市值），避免前端跨年复利时把上年全年收益重复计入 2027/01/01: 12:10
+    if "p" in columns or "r" in columns:
+        year_basis = {}
+        for snap in snapshots:
+            yr = snap["date"][:4]
+            cur = overall_current(snap)
+            if not number(cur):
+                continue
+            carry = snap.get("summary", {}).get("carry_base")
+            if yr not in year_basis:
+                year_basis[yr] = carry if number(carry) else cur
+            elif number(carry):
+                year_basis[yr] = carry
+        if "p" in columns:
+            columns["p"] = [
+                round((overall_current(s) - year_basis[s["date"][:4]]) / 10000, 2)
+                if number(overall_current(s)) and s["date"][:4] in year_basis else None
+                for s in snapshots
+            ]
+        if "r" in columns:
+            columns["r"] = [
+                round((overall_current(s) / year_basis[s["date"][:4]] - 1) * 100, 2)
+                if number(overall_current(s)) and year_basis.get(s["date"][:4]) else None
+                for s in snapshots
+            ]
     # ai coding: 为资产走势提供与概览相同的净资产列 2026/12/31: 17:12
     if any(name in enabled for name in ("summary", "overview", "calendar", "drawdown", "stats")):
         columns["o"] = [overall_current(s) if number(overall_current(s)) else None for s in snapshots]
     # ai coding: 收益曲线只存绘图所需精度，单独保留最新原始盈亏供部署校验 2026/12/21: 09:36
-    if "p" in columns:
-        columns["p"] = [round(value / 10000, 2) if value is not None else None for value in columns["p"]]
     latest_pnl = summaries[-1].get("total_pnl")
     columns["total_pnl"] = latest_pnl if number(latest_pnl) else None
     return columns
@@ -4993,6 +5127,7 @@ def build_report(snapshots, stats, project, public_dir):
     has_line_charts = any(name in enabled for name in ("summary", "position", "drawdown"))
     if has_line_charts:
         raw_data["yearEnds"] = chart_year_ends(config, {s["date"] for s in snapshots})
+        raw_data["reportYear"] = generated_at.year
     active_history = set()
     if show_dates:
         name = write_history(snapshots, enabled, colors, public_dir / "data")
@@ -5001,9 +5136,10 @@ def build_report(snapshots, stats, project, public_dir):
 
     # ai coding: 只为启用的年化模块计算表格与基准数据 2026/12/21: 09:32
     if "annual_returns" in enabled:
-        # Calculate annual returns: historical (from config) + current year YTD (no annualization) + overall CAGR
+        # Calculate annual returns: historical (from config) + completed/current snapshot years (2026+) + overall CAGR
         annual_data = []
         history = config.get("annual_returns_history", {})
+        history_years = {int(y) for y in history}
         cumulative_nav = 1.0  # 累计净值
         first_year = None
         for year, ret in sorted(history.items()):
@@ -5011,25 +5147,54 @@ def build_report(snapshots, stats, project, public_dir):
             cumulative_nav *= (1 + ret / 100)
             if first_year is None:
                 first_year = int(year)
+        # ai coding: 自动保留 2026 起已完成自然年及当年收益，跨年后不再丢失上一年或错标 YTD 2027/01/01: 10:55
+        # ai coding: 自然年收益按「年末整体市值 / 年初整体市值」计算：年初取 config chart_year_ends 上年末
+        # 净资产（或该年首条快照的整体市值），年末取该年最后一条快照；当年 YTD 同理。文档 total_roi 是
+        # 「自期初累计」口径，不能直接当自然年收益，否则跨年时会把全年收益重复计入 2027/01/01: 12:00
+        year_end_assets = {}
+        for date_key, totals in (config.get("chart_year_ends") or {}).items():
+            if isinstance(totals, dict) and number(totals.get("net_assets")):
+                year_end_assets[date_key[:4]] = totals["net_assets"]
+        first_by_year, last_by_year = {}, {}
+        for snap in snapshots:
+            d_str = snap.get("date", "")
+            if len(d_str) >= 4 and int(d_str[:4]) >= 2026:
+                yr = int(d_str[:4])
+                cur = overall_current(snap)
+                if number(cur):
+                    if yr not in first_by_year:
+                        first_by_year[yr] = cur
+                    last_by_year[yr] = (d_str, cur, snap)
         latest_snap = snapshots[-1] if snapshots else {}
-        latest_summary = latest_snap.get("summary", {})
-        total_roi = latest_summary.get("total_roi")
         snap_date = latest_snap.get("date", "")
-        if total_roi is not None and snap_date:
+        for yr in sorted(last_by_year):
+            if yr in history_years:
+                continue
+            yr_date, yr_cur, yr_snap = last_by_year[yr]
+            is_ytd = yr == generated_at.year and not yr_date.endswith("-12-31")
+            carry = yr_snap.get("summary", {}).get("carry_base")
+            start_asset = carry or year_end_assets.get(str(yr - 1)) or first_by_year.get(yr)
+            if start_asset:
+                yr_roi = (yr_cur / start_asset - 1) * 100
+            else:
+                yr_roi = yr_snap.get("summary", {}).get("total_roi") or 0.0
+            if abs(yr_roi) < 0.005:
+                yr_roi = 0.0
+            annual_data.append({"year": yr, "return": round(yr_roi, 2), "type": "current" if is_ytd else "history"})
+            cumulative_nav *= (1 + yr_roi / 100)
+            if first_year is None:
+                first_year = yr
+        if first_year is not None and snap_date:
             try:
                 d = datetime.strptime(snap_date, "%Y-%m-%d")
-                annual_data.append({"year": d.year, "return": round(total_roi, 2), "type": "current"})
-                cumulative_nav *= (1 + total_roi / 100)
-                # CAGR: from first_year Jan 1 to snapshot date
-                if first_year is not None:
-                    from_start = datetime(first_year, 1, 1)
-                    total_days = (d - from_start).days
-                    if total_days > 0:
-                        years = total_days / 365.0
-                        cagr = cumulative_nav ** (1.0 / years) - 1
-                        stats["annual_cagr"] = round(cagr * 100, 2)
-                        stats["annual_cumulative_nav"] = round(cumulative_nav, 4)
-                        stats["annual_years"] = round(years, 2)
+                from_start = datetime(first_year, 1, 1)
+                total_days = (d - from_start).days
+                if total_days > 0:
+                    years = total_days / 365.0
+                    cagr = cumulative_nav ** (1.0 / years) - 1
+                    stats["annual_cagr"] = round(cagr * 100, 2)
+                    stats["annual_cumulative_nav"] = round(cumulative_nav, 4)
+                    stats["annual_years"] = round(years, 2)
             except:
                 pass
         stats["annual_returns"] = annual_data
@@ -5037,7 +5202,7 @@ def build_report(snapshots, stats, project, public_dir):
         # Benchmark indices (沪深300, 纳斯达克, etc.)
         benchmarks_cfg = config.get("annual_returns_benchmarks", {})
         if benchmarks_cfg.get("show") and benchmarks_cfg.get("indices"):
-            # Try to load 2026 YTD from temp file (fetched by pipeline)
+            # Try to load current year YTD from temp file (fetched by pipeline)
             bench_ytd = {}
             bench_path = project / ".tmp_benchmarks.json"
             if os.path.exists(bench_path):
@@ -5047,6 +5212,7 @@ def build_report(snapshots, stats, project, public_dir):
                 except:
                     pass
 
+            snap_year = int(snap_date[:4]) if snap_date else generated_at.year
             benchmark_data = {}
             for name, idx_cfg in benchmarks_cfg["indices"].items():
                 idx_history = idx_cfg.get("history", {})
@@ -5058,10 +5224,14 @@ def build_report(snapshots, stats, project, public_dir):
                     idx_nav *= (1 + ret / 100)
                     if idx_first_year is None:
                         idx_first_year = int(yr)
-                # 2026 YTD (from fetched data)
+                # Append live YTD only when snap_year is not already fixed in config history
+                # ai coding: 跨年首日实时行情仍是上年收盘（chg_ytd 属上年），仅当行情年份 == 快照年份才追加，
+                # 避免把上年 YTD 重复计入新年 2027/01/01: 12:05
                 ytd = bench_ytd.get(name)
-                if ytd is not None:
-                    idx_annual.append({"year": 2026, "return": round(ytd, 2)})
+                bench_year = bench_ytd.get("_year")
+                if (ytd is not None and str(snap_year) not in idx_history
+                        and (bench_year is None or bench_year == snap_year)):
+                    idx_annual.append({"year": snap_year, "return": round(ytd, 2)})
                     idx_nav *= (1 + ytd / 100)
                 # CAGR
                 idx_cagr = None

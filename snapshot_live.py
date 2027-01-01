@@ -34,6 +34,7 @@ def compact_snapshot(snapshot):
         "holdings_pos_curr_pct", "holdings_roi", "holdings_invested",
         "holdings_current", "holdings_pnl", "holdings_dividends",
         "year_start", "salary_surplus", "base", "total_pnl", "total_roi",
+        "carry_base", "doc_base", "doc_total_pnl", "doc_total_roi",
     ):
         val = summary.get(key)
         if val is None or (key == "holdings_dividends" and val == 0):
@@ -376,9 +377,48 @@ def build_snapshot(positions, summary, prices):
 
     tz = timezone(timedelta(hours=8))
     now = datetime.now(tz)
+    # ai coding: 北京时间 09:00 前抓取的是隔夜美股及前一交易日收盘行情，归属前一日避免跨日/跨年误记 2027/01/01: 10:55
+    snap_date = (now - timedelta(days=1)).date() if now.hour < 9 else now.date()
+
+    # ai coding: 跨年结转基数——文档「年初」仍是上一年数值时（如 2027 元旦文档未更新），以上年末整体市值
+    # 作为新年基数，使当年 total_pnl/total_roi 从年初起算；文档口径保留在 doc_base/doc_total_pnl/doc_total_roi
+    # 与 carry_base，供页面「年初至今/自期初」双口径展示 2027/01/01: 11:40
+    carry_base = None
+    doc_base = base
+    doc_total_pnl, doc_total_roi = total_pnl, total_roi
+    snap_year = snap_date.year
+    year_start_val = summary.get("year_start")
+    salary_val = summary.get("salary_surplus") or 0
+    if base and year_start_val is not None:
+        prev_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "portfolio_snapshots", f"{snap_year - 1}.jsonl")
+        prev_year_end_cur = None
+        if os.path.exists(prev_path):
+            try:
+                with open(prev_path, "r", encoding="utf-8") as f:
+                    prev_records = [json.loads(l) for l in f if l.strip()]
+                prev_year_snaps = [r for r in prev_records
+                                   if r.get("date", "").startswith(f"{snap_year - 1}-")]
+                if prev_year_snaps:
+                    last_prev = prev_year_snaps[-1]
+                    prev_year_end_cur = (last_prev.get("summary", {}).get("regions", {})
+                                         .get("整体", {}).get("current"))
+                    prev_salary = last_prev.get("summary", {}).get("salary_surplus") or 0
+                    prev_year_start = last_prev.get("summary", {}).get("year_start")
+                    # 判据：文档「年初」与上年末快照一致（文档尚未跨年更新）、新增投入未变（新年无新投入）、
+                    # 基数 == 年初+新增投入（全额口径）或 年初+新增投入/2（旧口径）
+                    base_ok = (abs(base - (year_start_val + salary_val)) < 1
+                               or abs(base - (year_start_val + salary_val / 2)) < 1)
+                    if (prev_year_end_cur and base_ok
+                            and prev_year_start is not None
+                            and abs(prev_year_start - year_start_val) < 1
+                            and abs(prev_salary - salary_val) < 1):
+                        carry_base = round(prev_year_end_cur, 2)
+            except (OSError, ValueError):
+                carry_base = None
 
     return {
-        "date": now.strftime("%Y-%m-%d"),
+        "date": snap_date.isoformat(),
         "snapshot_time": now.strftime("%Y-%m-%d %H:%M:%S +08:00"),
         "source": "westock-mcp 实时行情",
         "file_id": "fGemVXqsvRGM",
@@ -397,6 +437,10 @@ def build_snapshot(positions, summary, prices):
             "base": base,
             "total_pnl": total_pnl,
             "total_roi": total_roi,
+            "carry_base": carry_base,
+            "doc_base": doc_base if carry_base else None,
+            "doc_total_pnl": doc_total_pnl if carry_base else None,
+            "doc_total_roi": doc_total_roi if carry_base else None,
             "regions": regions_calc,
         },
         "holdings": holdings,
